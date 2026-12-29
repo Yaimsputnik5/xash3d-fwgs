@@ -32,3 +32,37 @@ Real links (-> forward, <- back), first-visit order:
   its error path's `tail -30 a b` fails ("option used in invalid context") so the real error is hidden;
   needs `apt-get update` first in a fresh container; needs submodules (libbacktrace) initialised.
 - Rig's Mesa picks BUF_STOR COHERENT ASYNC INC VAO; -nobufstor gives "ASYNC MAP CYCLE=1".
+
+## Method (rig scripts in /home/rig/hl2, not in the repo)
+- chain.py: walks a route through each map's real trigger_changelevel: the player is moved into the
+  trigger (`ent_fire 1 set origin`, then one physics frame so its bounds move), touch ones are
+  touched by physics, use-only ones used with the player inside the landmark's trigger_transition.
+  Checks: new map, landing offset from the landmark (BSP landmarks), health, owned weapons
+  (weapon_* without a world model); then save/load and savequick/loadquick (position, health, weapons).
+- nat.py: arrives by real transitions, then does what a player does (button, trigger, boss health 0)
+  and checks the game changes level by itself.
+- NEVER two rig instances on one game root: they share valve/save, and one's ClearSaveDir / quick.sav
+  corrupts the other's level states (cost me two contaminated full runs: "missing .HL1", "doubled
+  weapons", "load lands in another map" were all this). Probes now use w-asan-p (cp -al copy, own save/).
+
+## Natural sequences (rig, ASan build, on 2e8e666)
+- On A Rail blast doors (c2a2g): first button press opens them, second closes them; the close
+  fires c2a2gc2a2htrans -> c2a2h by itself (door netname fires on close; doors start shut). OK.
+- Apprehension capture (c2a3d): touching the ambush trigger -> ambush_mm -> gotodrag 11 s later ->
+  c2a3e by itself, weapons stripped (player_weaponstrip gonebabygone), as on PC. OK.
+- Surface Tension door (c2a5b): c2a5bexit trigger_multiple -> enddoor closes -> c2a5c. OK.
+- Lambda Core teleport (c3a2d): trigger -> go -> c4a1 in 3 s. OK.
+- Gonarch's portal (c4a2b) -> c4a1a; Xen portals c4a1a->b, c4a1e->f, c4a1f->c4a3: OK.
+- Nihilanth (c4a3): health 0 -> death sequence -> c5a1 by itself after 31 s, weapons gone. OK.
+
+## Not bugs (checked)
+- Health rising by itself after some loads (c2a2e/f): HL's drown recovery (CheckTimeBasedDamage
+  itbd_DrownRecover) giving back drowning damage; god mode still counts it. Same on PC.
+- "Global entity found X, wrong class worldspawn": engine returns world for not-found (GoldSrc does too).
+- "ENTITY IS NOT A PLAYER: 1" on re-entering a map next to an older one: the old level's player slot
+  was patched out (FENTTABLE_REMOVED); GoldSrc's code path, benign.
+- "Error: Couldn't open save data file save/X.HL1" on the first visit to each map: normal, the level
+  has no state yet (noise in events.log; it is Con_Printf S_ERROR upstream).
+- "No spawn function for ammo_9mmARclip" (c2a4f) and "Can't instance func_breakable": map data /
+  dormant breakables, same on PC.
+- "unexpected end of sprites/hud.txt (257 should be 247)": the data file's header count; harmless.
