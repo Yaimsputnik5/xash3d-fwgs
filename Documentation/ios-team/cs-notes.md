@@ -93,3 +93,13 @@ the game data beyond file names and counts.
   doesn't exist (the presets are in touch_presets/).
 - Note: the data's sprites/hud.txt says 215 entries and has 190 (Valve's
   file); "d_trigger_hurt sprite not found" falls back to the skull, as on PC.
+- CS-13 (fixed, patch_cs16.sh): radio menus (radio1-3) and the server's
+  other numbered menus never appeared. cs16-client with _extended_menus 1
+  (its default) turns them into `exec touch/radioa.cfg` etc., which only the
+  engine's touch buttons draw, and those are off on iOS (and on PC without
+  touch). Now they're drawn as the HUD's text menu when touch_enable is 0.
+  Rig, de_dust2: before, radio1 printed "execing touch/radioa.cfg" and the
+  screen showed no menu; after, "Radio Commands" with its 6 items, slot1
+  sent "Player (RADIO): Cover Me!", slot10 closed it. Picking an item still
+  needs number keys (an iPad keyboard works through SDL); a phone has none
+  on the overlay: part of CS-10.

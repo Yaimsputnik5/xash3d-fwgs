@@ -50,6 +50,13 @@ patch_cs16_source() {
 	# showed "StringsList_194"
 	perl -pi -e 's/L\( "StringsList_194" \)/L( "Read the game\x27s readme file." )/' "$mm"
 	grep -q "L( \"Read the game's readme file.\" )" "$mm" || { echo "cs16-client: readme hint patch didn't apply"; return 1; }
+	# Radio and other numbered menus became a touch config to exec
+	# (touch/radioa.cfg...), drawn only by the engine's touch buttons, which
+	# iOS turns off for its own overlay: radio1 showed nothing. With the
+	# engine's touch off they're drawn as text, as on PC.
+	local menu="$cssrc/cl_dll/menu.cpp"
+	perl -pi -e 's/^\tif\( _extended_menus->value != 0\.0f \)$/\tif( _extended_menus->value != 0.0f && CVAR_GET_FLOAT( "touch_enable" ) != 0.0f )/' "$menu"
+	grep -q '_extended_menus->value != 0.0f && CVAR_GET_FLOAT( "touch_enable" )' "$menu" || { echo "cs16-client: text menus patch didn't apply"; return 1; }
 	patch_menu_buttons "$cssrc/3rdparty/mainui_cpp" || return 1
 	patch_menu_text "$cssrc/3rdparty/mainui_cpp" || return 1
 	# cs16-client has a second copy of the menus' text sizes, which the
