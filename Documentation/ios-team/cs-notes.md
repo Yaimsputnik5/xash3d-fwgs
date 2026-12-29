@@ -121,3 +121,9 @@ the game data beyond file names and counts.
   (cs16-client's CHudMenu::m_fMenuDisplayed, through a cvar or a patched
   call). RADIO could then be one button: a tap sends radio1, and each tap
   after that, while the menu is open, moves on to radio2, radio3, then off.
+- Checked: the buy window by `buy` (what BUY sends), T on de_dust2 at
+  $16000. It's mainui's tappable window, with all 8 categories, auto-buy,
+  re-buy and "Auto buy ammo". `autobuy` bought the AK-47, armor and ammo:
+  $16000 down to $12200, with the HUD showing -1000 for the last item.
+  `cancelselect` doesn't close the window; its own 0 CANCEL does (by touch,
+  with the overlay hidden while it's open).
