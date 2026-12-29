@@ -537,7 +537,14 @@ COM_FileSize
 */
 int GAME_EXPORT COM_FileSize( const char *filename )
 {
-	return FS_FileSize( filename, false );
+	char path[MAX_SYSPATH];
+
+	// game code may use DOS slashes, as GoldSrc allows (CS bots ask for
+	// "maps\\<map>.bsp" when saving and checking a nav file)
+	Q_strncpy( path, filename, sizeof( path ));
+	COM_FixSlashes( path );
+
+	return FS_FileSize( path, false );
 }
 
 /*
