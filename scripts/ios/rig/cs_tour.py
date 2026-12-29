@@ -49,7 +49,7 @@ def main():
     rig = Rig(a.root, a.out, "cstrike", extra=["+maxplayers", "16"])
     rig.pump(8); rig.wait_mark(180)
     for c in ["sv_logecho 1", "log on", "mp_freezetime 3", "mp_roundtime 1.5", "mp_buytime 0.5",
-              "bot_join_after_player 0", "bot_auto_vacate 1", "mp_autoteambalance 1", "mp_timelimit 0",
+              "bot_join_after_player 0", "bot_auto_vacate 1", "mp_autokick 0", "mp_autoteambalance 1", "mp_timelimit 0",
               "mp_maxrounds 0", "mp_winlimit 0", "hud_takesshots 0"] + a.cmd:
         rig.send(c)
     rig.wait_mark()
