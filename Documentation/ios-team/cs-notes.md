@@ -153,3 +153,20 @@ the game data beyond file names and counts.
 - Rig note: leak1 crashed on its first map in GL2_FlushPrims
   (CL_DrawParticles): w-asan's engine predates hl2's cherry-picked fix.
   Runs from here on use -nobufstor (the join's drive.py), the phone's path.
+- CS-15 (fixed, engine/client/dll_int/cl_game.c): on every visit to a map
+  played before, its radar overview (cs16-client's LoadMapSprite of
+  overviews/<map>.bmp) was loaded again into the same model, with a new
+  pool, and the old one was left behind: +25 pools and +0.10 MB of pools a
+  lap over 25 maps. pfnLoadMapSprite now returns the model it already has.
+  Plain build, 25 maps a lap, 10 bots kicked and re-added every lap:
+  before, at 8115514, 5 laps: pools at lap ends 160.53 / 160.63 / 160.73 /
+  160.84 / 160.94 MB, with 293 / 318 / 343 / 368 / 393 pools. After, 3 laps:
+  160.43 / 160.43 / 160.43 MB, 268 pools every lap. RSS at lap ends shows no
+  trend in either: 594 / 604 / 589 / 590 / 591 before, 590 / 600 / 601 after
+  (it moves ±15 MB from map to map). The radar draws as before on the
+  second visit (de_dust2 → cs_office → de_dust2, screenshot).
+- Long sessions summary: on the engine from before the join's decal fixes,
+  8 laps grew 0.17 MB of pools a lap ("Render Zone" plus the overviews).
+  With the join (8115514) Render Zone is flat. With CS-15, every pool is
+  flat from lap 1 to lap 3. No crash, Host_Error or failed map load in 16
+  laps × 25 maps over these runs.

@@ -2870,6 +2870,12 @@ static model_t *pfnLoadMapSprite( const char *filename )
 {
 	model_t *mod = Mod_FindName( filename, false );
 
+	// loaded already (a map played before): loading it again made a new
+	// pool and left the old one behind, at every visit (Counter-Strike's
+	// radar overview)
+	if( mod->needload == NL_PRESENT && mod->type == mod_sprite )
+		return mod;
+
 	if( CL_LoadHudSprite( filename, mod, SPR_MAPSPRITE, 0 ))
 		return mod;
 
