@@ -119,5 +119,5 @@ the game data beyond file names and counts.
   shown only while the HUD's text menu is open (radio, server votes), each
   sending slotN. The client would need to say when its text menu is open
   (cs16-client's CHudMenu::m_fMenuDisplayed, through a cvar or a patched
-  call). RADIO itself could then be a single button that sends radio1, with
-  the radio2 and radio3 choices reached through the menu's items.
+  call). RADIO could then be one button: a tap sends radio1, and each tap
+  after that, while the menu is open, moves on to radio2, radio3, then off.

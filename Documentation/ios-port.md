@@ -264,21 +264,25 @@ their `cstrike` folder, which the engine searches after the app's own
 `cstrike` (`FS_AddGameHierarchy`: the read-only app folder, then Documents):
 
 - Bots (ReGameDLL_CS, allowed on a listen server by `UTIL_AreBotsAllowed`):
-  `BotProfile.db` (loaded with the engine's `LOAD_FILE_FOR_ME`; without it
-  `bot_add` finds no profile and no bot joins), `BotChatter.db` (without it
+  `BotProfile.db` ships as the app's own (`scripts/ios/cs16/BotProfile.db`,
+  original names, in `cstrike/extras.pk3`; a loose one in the player's
+  folder wins; without any, `bot_add` finds no profile and no bot joins),
+  and players copy `BotChatter.db` (without it
   bots don't talk) and `sound/radio/bot/*.wav` (a chatter line is only used
   if its file exists). From Counter-Strike: Condition Zero's `czero` folder,
   or a Counter-Strike copy that has them (ReGameDLL_CS's README describes
   adding them to CS 1.6).
 - Training: the menu starts the `trainmap` named in the player's own
   `cstrike/liblist.gam`; it needs the maps `tr_1`, `tr_1a`, `tr_2`, `tr_3`
-  and `sound/training`. Steam's copy may not have them.
+  and `sound/training`. Steam's copy may not have them; the menu hides
+  Hazard course (and Load game) when `maps/<trainmap>.bsp` is missing.
 
 `scripts/ios/check_no_game_data.py` runs in `ios-trilogy.yml` before the IPA
 is uploaded or published: it opens the IPA and every .pk3/.zip in it and fails
 on maps, sounds, models, sprites, WADs, PAKs or `.db` files, on any archive
 other than `valve/extras.pk3` and `cstrike/extras.pk3`, and on anything in
-`cstrike/extras.pk3` outside its touch and settings folders.
+`cstrike/extras.pk3` outside its touch and settings folders, except
+`BotProfile.db` whose first line is the port's own.
 
 ### Team Fortress Classic
 
