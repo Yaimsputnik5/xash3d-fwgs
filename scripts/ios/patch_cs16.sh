@@ -37,17 +37,6 @@ patch_cs16_source() {
 	local csmod="$cssrc/3rdparty/ReGameDLL_CS/regamedll/public/interface.cpp"
 	perl -0pi -e 's|(_snprintf\(str, sizeof\(str\), "%s\.dylib", szAbsoluteModuleName\);\r?\n\t\thDLL = dlopen\(str, RTLD_NOW\);\r?\n)|$1\t\tif (!hDLL)\n\t\t{\n\t\t\t_snprintf(str, sizeof(str), "\@executable_path/%s", pModuleName);\n\t\t\thDLL = dlopen(str, RTLD_NOW);\n\t\t}\n|' "$csmod"
 	grep -q '@executable_path/%s' "$csmod" || { echo "cs16-client: filesystem path patch didn't apply"; return 1; }
-	# Every map makes a new bot manager, which made a new bot phrase and
-	# profile manager without freeing the last map's: about 8 KB lost at
-	# every map change (24 of each after 25 maps, LeakSanitizer).
-	local botmgr="$cssrc/3rdparty/ReGameDLL_CS/regamedll/dlls/bot/cs_bot_manager.cpp"
-	perl -pi -e 's/^\t(TheBot(Phrases|Profiles)) = new (BotPhraseManager|BotProfileManager);(\r?)$/\tdelete $1;$4\n\t$1 = new $3;$4/' "$botmgr"
-	[ "$(grep -c -P '^\tdelete TheBot(Phrases|Profiles);\r?$' "$botmgr")" = 2 ] || { echo "cs16-client: bot manager leak patch didn't apply"; return 1; }
-	# Each hostage's local nav (3 KB) was never freed: entities go without
-	# their destructors. Freed with the hostage now.
-	local cbase="$cssrc/3rdparty/ReGameDLL_CS/regamedll/dlls/cbase.cpp"
-	perl -0pi -e 's/(\tpEntity->UpdateOnRemove\(\);\r?\n)/$1\n\tCHostage *pHostage = dynamic_cast<CHostage *>(pEntity);\n\tif (pHostage && pHostage->m_LocalNav)\n\t{\n\t\tdelete pHostage->m_LocalNav;\n\t\tpHostage->m_LocalNav = nullptr;\n\t}\n/' "$cbase"
-	grep -q 'delete pHostage->m_LocalNav;' "$cbase" || { echo "cs16-client: hostage nav leak patch didn't apply"; return 1; }
 	# The HUD's COM_FileBase reads one byte before its string when the name
 	# has no slash (the game folder, "cstrike", at every start): an
 	# out-of-bounds read, which AddressSanitizer stops the game for.

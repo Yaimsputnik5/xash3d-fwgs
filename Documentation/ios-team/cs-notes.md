@@ -134,7 +134,9 @@ the game data beyond file names and counts.
   a game bug: it's re-run alone. From now on every parallel run gets its own
   `cp -al` copy of the game folder, and data isn't changed under a running
   game.
-- CS-14 (fixed, patch_cs16.sh): leaks that grew with every map change, in
+- CS-14 (fixed; the same as mp's MP-16, and the join keeps mp's patch:
+  patch_cs_botmanagers makes the phrase and profile managers once, rather
+  than freeing the old ones as fb683f2 did): leaks that grew with every map change, in
   ReGameDLL. (a) Each map's CCSBotManager made a new BotPhraseManager and
   BotProfileManager without freeing the last map's: about 8 KB a map.
   (b) Each hostage's CLocalNav (3.2 KB) was never freed, because entities
