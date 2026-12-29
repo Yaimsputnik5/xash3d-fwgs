@@ -281,6 +281,35 @@ const char *IOS_WeaponDisplayName( const char *classname )
 	{ "weapon_sporelauncher", "Spore Launcher" },
 	{ "weapon_shockrifle", "Shock Roach" },
 	{ "weapon_penguin", "Penguins" },
+	// Counter-Strike (weapon_knife and weapon_m249 as above)
+	{ "weapon_glock18", "Glock 18" },
+	{ "weapon_usp", "USP" },
+	{ "weapon_p228", "P228" },
+	{ "weapon_deagle", "Desert Eagle" },
+	{ "weapon_elite", "Dual Elites" },
+	{ "weapon_fiveseven", "Five-SeveN" },
+	{ "weapon_m3", "M3" },
+	{ "weapon_xm1014", "XM1014" },
+	{ "weapon_mac10", "MAC-10" },
+	{ "weapon_tmp", "TMP" },
+	{ "weapon_mp5navy", "MP5" },
+	{ "weapon_ump45", "UMP45" },
+	{ "weapon_p90", "P90" },
+	{ "weapon_galil", "Galil" },
+	{ "weapon_famas", "FAMAS" },
+	{ "weapon_ak47", "AK-47" },
+	{ "weapon_m4a1", "M4A1" },
+	{ "weapon_sg552", "SG 552" },
+	{ "weapon_aug", "AUG" },
+	{ "weapon_scout", "Scout" },
+	{ "weapon_awp", "AWP" },
+	{ "weapon_g3sg1", "G3/SG-1" },
+	{ "weapon_sg550", "SG 550" },
+	{ "weapon_hegrenade", "HE Grenade" },
+	{ "weapon_flashbang", "Flashbang" },
+	{ "weapon_smokegrenade", "Smoke Grenade" },
+	{ "weapon_c4", "C4" },
+	{ "weapon_shield", "Shield" },
 	};
 	static char fallback[32];
 	int i;
@@ -514,6 +543,11 @@ typedef struct
 static ios_hud_part_t flash_parts[IOSTOUCH_FLASH_PARTS];
 static char flash_game[MAX_QPATH];
 
+// the game's HUD colour (Half-Life's orange, or whatever the game's client
+// draws with), as the HUD's flashlight is drawn with it; 0 till then
+static qboolean hud_color_known;
+static int hud_color[3];
+
 static void IOS_FlashLoad( void )
 {
 	static const char *names[IOSTOUCH_FLASH_PARTS] = { "flash_empty", "flash_full", "flash_beam" };
@@ -523,6 +557,7 @@ static void IOS_FlashLoad( void )
 		return;
 
 	Q_strncpy( flash_game, GI->gamefolder, sizeof( flash_game ));
+	hud_color_known = false;
 
 	for( i = 0; i < IOSTOUCH_FLASH_PARTS; i++ )
 	{
@@ -563,6 +598,24 @@ void IOS_FlashlightState( int *on, int *battery )
 	*battery = bound( 0, flash_battery, 100 );
 }
 
+// The colour the HUD's flashlight is being drawn with (its SPR_Set): the
+// HUD's own (RGB_YELLOWISH: Half-Life's 255 160 0, Opposing Force's
+// 0 160 0), unless the battery is under 20% (then RGB_REDISH), scaled by
+// the HUD's alpha, 225 while it's on and MIN_ALPHA (100) while off
+// (hlsdk's cl_dll/flashlight.cpp): taken back to full strength
+static void IOS_HudColorSeen( void )
+{
+	const byte *c = clgame.ds.spriteColor;
+	int a = flash_on ? 225 : 100, i;
+
+	if( flash_battery < 20 || Q_max( c[0], Q_max( c[1], c[2] )) < 16 )
+		return;
+
+	for( i = 0; i < 3; i++ )
+		hud_color[i] = Q_min( 255, c[i] * 255 / a );
+	hud_color_known = true;
+}
+
 // the HUD's own flashlight is left out: the LIGHT button shows it instead
 int IOS_HudHidesSprite( const char *sprite, int left, int top, int right, int bottom )
 {
@@ -586,10 +639,24 @@ int IOS_HudHidesSprite( const char *sprite, int left, int top, int right, int bo
 			continue;
 
 		if( left == part->rect[0] || ( i == IOSTOUCH_FLASH_FULL && left > part->rect[0] && left < right ))
+		{
+			IOS_HudColorSeen( );
 			return 1;
+		}
 	}
 
 	return 0;
+}
+
+int IOS_HudColor( int rgb[3] )
+{
+	if( !hud_color_known )
+		return 0;
+
+	rgb[0] = hud_color[0];
+	rgb[1] = hud_color[1];
+	rgb[2] = hud_color[2];
+	return 1;
 }
 
 // before the engine runs again in the same process (back to "Choose a
@@ -605,4 +672,5 @@ void IOS_WeaponsForget( void )
 	flash_on = false;
 	flash_battery = 100;
 	current_id = -1;
+	hud_color_known = false;
 }

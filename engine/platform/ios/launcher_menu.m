@@ -249,7 +249,8 @@ static NSString *JoinAddresses( void )
 // so one mode's settings never leak into the next.
 typedef struct
 {
-	const char *name;   // mm_<name>
+	const char *name;   // mm_<name>: at most 6 characters, AG drops a mode
+	                    // whose name is 10 or more (AgGame::IsValid)
 	const char *title;
 	const char *about;
 	const char *settings;
@@ -261,6 +262,9 @@ typedef struct
 	"sv_ag_ban_hgrenade 1\nsv_ag_ban_satchel 1\nsv_ag_ban_tripmine 1\nsv_ag_ban_snark 1\nsv_ag_ban_m203 1\n" \
 	"sv_ag_ban_9mmar 1\nsv_ag_ban_bockshot 1\nsv_ag_ban_uranium 1\nsv_ag_ban_bolts 1\nsv_ag_ban_rockets 1\n" \
 	"sv_ag_ban_357ammo 1\n"
+// a banned weapon can't be given either, start weapons included: a mode
+// that bans everything unbans its own weapons after this (ammo is given
+// whatever its ban)
 #define AG_NO_START \
 	"sv_ag_start_crowbar 0\nsv_ag_start_glock 0\nsv_ag_start_9mmar 0\n"
 #define AG_TEAMS "mp_teamplay 1\nmp_teamlist \"blue;red\"\n"
@@ -271,13 +275,13 @@ static const ag_mode_t ag_modes[] =
 { "tdm",      "Team Deathmatch",    "Blue against red", AG_TEAMS },
 { "arena",    "Arena",              "One on one, the winner stays in", "sv_ag_gametype arena\n" },
 { "lms",      "Last Man Standing",  "No respawns: the last one alive wins the round", "sv_ag_gametype lms\n" },
-{ "instagib", "Instagib",           "Tau cannons that kill in one hit", "sv_ag_gametype instagib\n" AG_NO_PICKUPS AG_NO_START
-	"sv_ag_start_gauss 1\nsv_ag_start_uranium 100\n" },
-{ "gungame",  "Gun Game",           "Each kill moves you to the next weapon; win with the crowbar", "sv_ag_gametype gungame\n" AG_NO_PICKUPS AG_NO_START },
-{ "lowgrav",  "Low Gravity",        "Deathmatch on the moon", "sv_gravity 200\n" },
-{ "crowbar",  "Crowbars Only",      "Deathmatch with crowbars", AG_NO_PICKUPS AG_NO_START "sv_ag_start_crowbar 1\n" },
-{ "snarks",   "Snarks Only",        "Deathmatch with snarks (and a crowbar)", AG_NO_PICKUPS AG_NO_START "sv_ag_start_crowbar 1\nsv_ag_start_snark 15\n" },
-{ "rockets",  "Rockets Only",       "Deathmatch with RPGs (and a crowbar)", AG_NO_PICKUPS AG_NO_START "sv_ag_start_crowbar 1\nsv_ag_start_rpg 1\nsv_ag_start_rockets 5\n" },
+{ "insta",    "Instagib",           "Tau cannons that kill in one hit", "sv_ag_gametype instagib\n" AG_NO_PICKUPS AG_NO_START
+	"sv_ag_ban_gauss 0\nsv_ag_start_gauss 1\nsv_ag_start_uranium 100\n" },
+{ "gun",      "Gun Game",           "Each kill moves you to the next weapon; win with the crowbar", "sv_ag_gametype gungame\n" AG_NO_PICKUPS AG_NO_START },
+{ "grav",     "Low Gravity",        "Deathmatch on the moon", "sv_gravity 200\n" },
+{ "crow",     "Crowbars Only",      "Deathmatch with crowbars", AG_NO_PICKUPS AG_NO_START "sv_ag_ban_crowbar 0\nsv_ag_start_crowbar 1\n" },
+{ "snarks",   "Snarks Only",        "Deathmatch with snarks (and a crowbar)", AG_NO_PICKUPS AG_NO_START "sv_ag_ban_crowbar 0\nsv_ag_ban_snark 0\nsv_ag_start_crowbar 1\nsv_ag_start_snark 15\n" },
+{ "rpg",      "Rockets Only",       "Deathmatch with RPGs (and a crowbar)", AG_NO_PICKUPS AG_NO_START "sv_ag_ban_crowbar 0\nsv_ag_ban_rpg 0\nsv_ag_start_crowbar 1\nsv_ag_start_rpg 1\nsv_ag_start_rockets 5\n" },
 { "ctf",      "Capture the Flag",   "Needs CTF maps (agctf_...)", "sv_ag_gametype ctf\n" AG_TEAMS },
 { "dom",      "Domination",         "Needs domination maps (agdom_...)", "sv_ag_gametype dom\n" AG_TEAMS },
 };
@@ -352,8 +356,12 @@ static BOOL WriteAgModes( NSString *agdir )
 	for( int i = 0; i < (int)NUM_AG_MODES; i++ )
 	{
 		const ag_mode_t *m = &ag_modes[i];
-		// AG reads the first two lines as the mode's name and description
-		NSString *text = [NSString stringWithFormat:@"// %s\n// %s\n%@%s", m->title, m->about, kAgBase, m->settings];
+		// AG reads the first two lines as the mode's name and description.
+		// The name goes to every client's HUD in a 16 byte buffer it strcpy's
+		// into (AgHudSettings::MsgFunc_Settings): a longer title aborts the
+		// client, so those go by their short name in capitals ("LMS")
+		NSString *title = strlen( m->title ) < 16 ? @( m->title ) : @( m->name ).uppercaseString;
+		NSString *text = [NSString stringWithFormat:@"// %@\n// %s\n%@%s", title, m->about, kAgBase, m->settings];
 		NSString *path = [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"mm_%s.cfg", m->name]];
 
 		ok = [text writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil] && ok;
@@ -396,6 +404,25 @@ static BOOL IsAnniversaryData( NSString *root )
 
 @implementation XashLauncherController
 
+// (the picker at the app's start is never released; the one over a game,
+// "Switch game", is once it's dismissed)
+- (void)dealloc
+{
+	[NSObject cancelPreviousPerformRequestsWithTarget:self];
+	[[NSNotificationCenter defaultCenter] removeObserver:self];
+	[ring release];
+	[done release];
+	[docs release];
+	[root release];
+	[cards release];
+	[footer release];
+	[agmode release];
+	[coopmap release];
+	[heading release];
+	[cancel_title release];
+	[super dealloc];
+}
+
 - (BOOL)prefersStatusBarHidden { return YES; }
 - (BOOL)prefersHomeIndicatorAutoHidden { return YES; }
 
@@ -411,7 +438,7 @@ static BOOL IsAnniversaryData( NSString *root )
 	chosen = -1;
 	self.view.backgroundColor = [UIColor colorWithRed:0.07 green:0.07 blue:0.08 alpha:1.0];
 
-	UILabel *title = [[UILabel alloc] init];
+	UILabel *title = [[[UILabel alloc] init] autorelease];
 	title.text = heading ?: @"Choose a game";
 	title.textColor = [UIColor whiteColor];
 	title.font = [UIFont systemFontOfSize:26 weight:UIFontWeightBold];
@@ -430,19 +457,19 @@ static BOOL IsAnniversaryData( NSString *root )
 	[options setTitle:@"Options" forState:UIControlStateNormal];
 	[options addTarget:self action:@selector( showOptions ) forControlEvents:UIControlEventTouchUpInside];
 
-	UIStackView *bottom = [[UIStackView alloc] initWithArrangedSubviews:@[footer, options]];
+	UIStackView *bottom = [[[UIStackView alloc] initWithArrangedSubviews:@[footer, options]] autorelease];
 	bottom.spacing = 12;
 	bottom.alignment = UIStackViewAlignmentCenter;
 	[options setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
 
 	// which build this is, to tell builds apart when testing
-	UILabel *build = [[UILabel alloc] init];
+	UILabel *build = [[[UILabel alloc] init] autorelease];
 	build.text = IOS_BuildStamp();
 	build.textColor = [UIColor colorWithWhite:0.45 alpha:1.0];
 	build.font = [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightRegular];
 	[build setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
 
-	UIStackView *top = [[UIStackView alloc] initWithArrangedSubviews:@[title, build]];
+	UIStackView *top = [[[UIStackView alloc] initWithArrangedSubviews:@[title, build]] autorelease];
 	top.alignment = UIStackViewAlignmentFirstBaseline;
 	top.spacing = 20;
 
@@ -456,7 +483,7 @@ static BOOL IsAnniversaryData( NSString *root )
 		[top insertArrangedSubview:cancel atIndex:1];
 	}
 
-	UIStackView *page = [[UIStackView alloc] initWithArrangedSubviews:@[top, cards, bottom]];
+	UIStackView *page = [[[UIStackView alloc] initWithArrangedSubviews:@[top, cards, bottom]] autorelease];
 	page.axis = UILayoutConstraintAxisVertical;
 	page.spacing = 16;
 	page.translatesAutoresizingMaskIntoConstraints = NO;
@@ -539,7 +566,7 @@ static BOOL IsAnniversaryData( NSString *root )
 		[card addTarget:self action:@selector( cardTapped: ) forControlEvents:UIControlEventTouchUpInside];
 		[card addTarget:self action:@selector( cardLeft: ) forControlEvents:UIControlEventTouchUpOutside | UIControlEventTouchCancel | UIControlEventTouchDragExit];
 
-		UILabel *name = [[UILabel alloc] init];
+		UILabel *name = [[[UILabel alloc] init] autorelease];
 		name.text = @( g->title );
 		name.numberOfLines = 2;
 		name.textColor = ready ? [UIColor whiteColor] : [UIColor colorWithWhite:0.55 alpha:1.0];
@@ -548,12 +575,12 @@ static BOOL IsAnniversaryData( NSString *root )
 		name.adjustsFontSizeToFitWidth = YES;
 		name.minimumScaleFactor = 0.6;
 
-		UILabel *sub = [[UILabel alloc] init];
+		UILabel *sub = [[[UILabel alloc] init] autorelease];
 		sub.text = @( g->subtitle );
 		sub.textColor = [UIColor colorWithWhite:0.5 alpha:1.0];
 		sub.font = [UIFont systemFontOfSize:13];
 
-		UILabel *status = [[UILabel alloc] init];
+		UILabel *status = [[[UILabel alloc] init] autorelease];
 		status.text = [self statusText:state game:g];
 		status.numberOfLines = 3;
 		status.textColor = ready ? [UIColor colorWithRed:0.45 green:0.85 blue:0.45 alpha:1.0] : [UIColor colorWithRed:1.0 green:0.65 blue:0.3 alpha:1.0];
@@ -561,7 +588,7 @@ static BOOL IsAnniversaryData( NSString *root )
 		status.adjustsFontSizeToFitWidth = YES;
 		status.minimumScaleFactor = 0.7;
 
-		UIStackView *text = [[UIStackView alloc] initWithArrangedSubviews:@[name, sub, [[UIView alloc] init], status]];
+		UIStackView *text = [[[UIStackView alloc] initWithArrangedSubviews:@[name, sub, [[[UIView alloc] init] autorelease], status]] autorelease];
 		text.axis = UILayoutConstraintAxisVertical;
 		text.spacing = 4;
 		text.userInteractionEnabled = NO;

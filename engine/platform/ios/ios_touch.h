@@ -30,6 +30,7 @@ enum
 	IOSTOUCH_CMD_MOVELEFT,
 	IOSTOUCH_CMD_MOVERIGHT,
 	IOSTOUCH_CMD_SPEED, // walk: held while the stick is used off the run marker
+	IOSTOUCH_CMD_SHOWSCORES, // Counter-Strike's SCORES (in LOAD's place)
 	IOSTOUCH_CMD_COUNT
 };
 
@@ -48,6 +49,7 @@ enum
 	IOSTOUCH_ACT_GAMES, // end the game (a next one was picked, see IOS_PresentSwitch)
 	IOSTOUCH_ACT_PAUSE, // single player paused while "Switch game" is up...
 	IOSTOUCH_ACT_UNPAUSE, // ...and on again after its Cancel
+	IOSTOUCH_ACT_BUY, // Counter-Strike's BUY (in SAVE's place): its buy menu
 };
 
 // Once per engine frame. window is the SDL_Window; ingame says whether the
@@ -88,6 +90,9 @@ void IOSTouch_SetShowTaps( int on );
 
 // engine side (ios_touch_glue.c)
 void IOS_TouchFrame( void );
+// the running game is Counter-Strike (cstrike): BUY and SCORES in place
+// of SAVE and LOAD, which a listen server can't use
+int IOS_GameIsCS( void );
 void IOS_TouchGetMove( float *pitch, float *yaw );
 
 // Photo kinds, also the bits of the PHOTO option
@@ -147,6 +152,8 @@ enum { IOSTOUCH_FLASH_EMPTY, IOSTOUCH_FLASH_FULL, IOSTOUCH_FLASH_BEAM, IOSTOUCH_
 const unsigned char *IOS_FlashlightIcon( int part, int *w, int *h );
 void IOS_FlashlightState( int *on, int *battery );
 int IOS_HudHidesSprite( const char *sprite, int left, int top, int right, int bottom );
+// the game's HUD colour, once the HUD has drawn with it (0: not yet, use orange)
+int IOS_HudColor( int rgb[3] );
 
 // whether the touch controls are up (ios_touch.m)
 int IOS_TouchShown( void );

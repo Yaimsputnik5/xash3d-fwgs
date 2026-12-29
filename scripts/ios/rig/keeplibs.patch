@@ -1,0 +1,13 @@
+diff --git a/engine/platform/posix/lib_posix.c b/engine/platform/posix/lib_posix.c
+index 3698d2e..f62d7f3 100644
+--- a/engine/platform/posix/lib_posix.c
++++ b/engine/platform/posix/lib_posix.c
+@@ -331,6 +331,8 @@ void *COM_LoadLibrary( const char *dllname, int build_ordinals_table, qboolean d
+ 
+ void COM_FreeLibrary( void *hInstance )
+ {
++	if( getenv( "XASH_RIG_KEEPLIBS" )) // rig: keep code mapped so LSan can name leaks' frames
++		return;
+ #ifdef Platform_POSIX_FreeLibrary
+ 	Platform_POSIX_FreeLibrary( hInstance );
+ #else

@@ -56,7 +56,10 @@ The same touch controls as the OpenJKDF2 (Jedi Knight) and Serious Sam iOS ports
   camera (middle), the cheat's λ (once CHEAT is on), SAVE and LOAD (tap: the game's Save
   Game / Load Game menu, `menu_savegame` / `menu_loadgame`; hold 0.3 s with a ring: quick
   save / quick load; sliding off cancels, SAVE wins a tie; in a network game a tap only
-  says there's no saving or loading there), MENU.
+  says there's no saving or loading there), MENU. In Counter-Strike (`IOS_GameIsCS`,
+  the game folder is `cstrike`) SAVE and LOAD's spots are BUY (tap: `buy`) and
+  SCORES (held: `+showscores`), with SAVE and LOAD's moves, sizes and opacity, and no
+  hold actions; the engine side also drops any save or load action in Counter-Strike.
 - **NEXT WPN:** tap = next weapon with ammo; a 10 pt slide opens the weapon wheel at
   once; a 0.3 s hold opens it to tap. One slice per weapon (HUD icon, ammo; no ammo
   faded), the bottom gap cancels, a haptic tick per slice, and a single player game
@@ -172,8 +175,10 @@ release, the source lists the `ios-latest` build 85 by hand; that entry stops ma
 once `ios-latest` is rebuilt, and the first release run drops it.
 
 The iOS code is in `engine/platform/ios` (launcher, touch overlay, cheats, photo mode).
-The engine hooks are small and marked `#if XASH_IOS`, in `engine/client/input/input.c`,
-`engine/client/cl_view.c` and `engine/client/client.h`.
+The engine hooks are small and marked `#if XASH_IOS` (some of those blocks are
+upstream's own); `grep -rln XASH_IOS engine` lists the files: in the client among
+others `cl_main.c`, `cl_view.c`, `cl_parse.c`, `console.c`, `dll_int/cl_game.c` and
+`input/input.c`, in the common code `host.c`, `launcher.c`, `cvar.c` and `system.c`.
 
 ## Ideas, not implemented
 
@@ -182,15 +187,13 @@ game libraries (no gameplay changes needed). On hold until decided.
 
 - Long Jump Module: `give item_longjump`. Half-Life only; `impulse 101`
   doesn't include it.
-- Slow motion: `sys_timescale` (e.g. 0.3), a switch; pairs with the photo
-  mode.
-- Low gravity: `sv_gravity` (800 normally), a switch.
 - Spawn a soldier: `impulse 76`, a human grunt in front of the player.
 - Remove what's under the crosshair: `impulse 203`, a way out when stuck
   on something or a scripted scene breaks.
 
-Left out: infinite ammo (no built-in cheat; it would mean changing the
-game libraries) and the debugging impulses (AI, textures, node graph).
+Done since: slow motion and low gravity (the cheat menu), and endless ammo
+(`scripts/ios/patch_hlsdk.sh`). Left out: the debugging impulses (AI,
+textures, node graph).
 
 ## Multiplayer plan
 
@@ -261,21 +264,25 @@ their `cstrike` folder, which the engine searches after the app's own
 `cstrike` (`FS_AddGameHierarchy`: the read-only app folder, then Documents):
 
 - Bots (ReGameDLL_CS, allowed on a listen server by `UTIL_AreBotsAllowed`):
-  `BotProfile.db` (loaded with the engine's `LOAD_FILE_FOR_ME`; without it
-  `bot_add` finds no profile and no bot joins), `BotChatter.db` (without it
+  `BotProfile.db` ships as the app's own (`scripts/ios/cs16/BotProfile.db`,
+  original names, in `cstrike/extras.pk3`; a loose one in the player's
+  folder wins; without any, `bot_add` finds no profile and no bot joins),
+  and players copy `BotChatter.db` (without it
   bots don't talk) and `sound/radio/bot/*.wav` (a chatter line is only used
   if its file exists). From Counter-Strike: Condition Zero's `czero` folder,
   or a Counter-Strike copy that has them (ReGameDLL_CS's README describes
   adding them to CS 1.6).
 - Training: the menu starts the `trainmap` named in the player's own
   `cstrike/liblist.gam`; it needs the maps `tr_1`, `tr_1a`, `tr_2`, `tr_3`
-  and `sound/training`. Steam's copy may not have them.
+  and `sound/training`. Steam's copy may not have them; the menu hides
+  Hazard course (and Load game) when `maps/<trainmap>.bsp` is missing.
 
 `scripts/ios/check_no_game_data.py` runs in `ios-trilogy.yml` before the IPA
 is uploaded or published: it opens the IPA and every .pk3/.zip in it and fails
 on maps, sounds, models, sprites, WADs, PAKs or `.db` files, on any archive
 other than `valve/extras.pk3` and `cstrike/extras.pk3`, and on anything in
-`cstrike/extras.pk3` outside its touch and settings folders.
+`cstrike/extras.pk3` outside its touch and settings folders, except
+`BotProfile.db` whose first line is the port's own.
 
 ### Team Fortress Classic
 
