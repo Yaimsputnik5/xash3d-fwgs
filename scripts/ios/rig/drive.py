@@ -17,10 +17,13 @@ play-through and leak scripts import it (from drive import Rig).
 """
 import argparse, os, re, select, subprocess, sys, time
 
-# Half-Life's maps in play order; OF and BS likewise. Others: --maps.
+# Half-Life's maps in play order (from each map's trigger_changelevel; side
+# maps you enter and leave again, like c1a1d or c1a4f, sit after the map
+# they hang off); OF and BS likewise. Others: --maps, or --chain hazard
+# (the Hazard Course; t0a0b is an older copy no map leads to).
 CHAIN = {
-    "valve": ("c0a0 c0a0a c0a0b c0a0c c0a0d c0a0e c1a0 c1a0d c1a0a c1a0b c1a0c c1a0e c1a1 c1a1a c1a1f c1a1b "
-              "c1a1c c1a1d c1a2 c1a2a c1a2b c1a2c c1a2d c1a3 c1a3a c1a3b c1a3c c1a3d c1a4 c1a4k c1a4b c1a4f "
+    "valve": ("c0a0 c0a0a c0a0b c0a0c c0a0d c0a0e c1a0 c1a0d c1a0a c1a0b c1a0e c1a0c c1a1 c1a1a c1a1f c1a1b "
+              "c1a1c c1a1d c1a2 c1a2d c1a2a c1a2b c1a2c c1a3 c1a3d c1a3a c1a3b c1a3c c1a4 c1a4k c1a4b c1a4f "
               "c1a4d c1a4e c1a4i c1a4g c1a4j c2a1 c2a1a c2a1b c2a2 c2a2a c2a2b1 c2a2b2 c2a2c c2a2d c2a2e "
               "c2a2f c2a2g c2a2h c2a3 c2a3a c2a3b c2a3c c2a3d c2a3e c2a4 c2a4a c2a4b c2a4c c2a4d c2a4e c2a4f "
               "c2a4g c2a5 c2a5w c2a5x c2a5a c2a5b c2a5c c2a5d c2a5e c2a5f c2a5g c3a1 c3a1a c3a1b c3a2e "
@@ -33,6 +36,7 @@ CHAIN = {
                "ba_canal1b ba_canal2 ba_canal3 ba_yard1 ba_yard2 ba_yard3 ba_yard3a ba_yard3b ba_yard4 "
                "ba_yard4a ba_yard5 ba_yard5a ba_teleport1 ba_xen1 ba_xen2 ba_xen3 ba_xen4 ba_xen5 "
                "ba_xen6 ba_power1 ba_power2 ba_teleport2 ba_outro").split(),
+    "hazard": "t0a0 t0a0a t0a0b1 t0a0b2 t0a0c t0a0d".split(),
 }
 
 ALERT = re.compile(r"Error|ERROR|Host_Error|Sys_Error|Segmentation|AddressSanitizer|LeakSanitizer|"
@@ -151,12 +155,13 @@ def main():
     ap.add_argument("root"); ap.add_argument("out")
     ap.add_argument("--game", default="valve")
     ap.add_argument("--maps", default="")
+    ap.add_argument("--chain", default="", help="a CHAIN other than the game's own (hazard)")
     ap.add_argument("--laps", type=int, default=1)
     ap.add_argument("--saveloops", type=int, default=1)
     ap.add_argument("--dwell", type=float, default=5, help="seconds of play in each map before saving")
     ap.add_argument("--cmd", action="append", default=[], help="extra console command at start")
     a = ap.parse_args()
-    maps = a.maps.split(",") if a.maps else CHAIN[a.game]
+    maps = a.maps.split(",") if a.maps else CHAIN[a.chain or a.game]
 
     rig = Rig(a.root, a.out, a.game)
     rig.pump(8)
