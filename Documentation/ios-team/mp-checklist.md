@@ -71,3 +71,14 @@ Lap 1, two rounds per map (round start/end, kills, objectives from the server lo
 | c0a0 tram ride, On A Rail | train not carried across | NOT FIXED: needs engine smooth transitions in co-op | MP-13 |
 | memory, 18 chapter maps x 3 laps (plain) | map changes | RSS 312.1 / 315.4 / 315.4 MB at lap ends; pools +0.1 MB per lap (decals, fixed) | MP-15 |
 | 3-4 players | rig has 2 | phone / more clients | |
+
+## Co-op: known limits and untested triggers
+
+- Train maps (c0a0 tram ride, c2a2* On A Rail): a co-op level change loads
+  the next map fresh (the engine turns smooth changes off with more than one
+  slot), so the train isn't carried across. Players arrive safe (MP-13) but
+  c2a2d -> c2a2c can still put them where the train hits them (health 4 seen).
+  Known co-op limit; engine smooth transitions are a follow-up for the owner.
+- Triggers the rig hook couldn't fire (not tested): c2a3e t1, c2a4e t3,
+  c2a5b t1, c2a5c t1, c4a1a t1, c4a3 t1 (c2a2d t0 later passed). The 7th
+  TIMEOUT of the full walk was c2a2d t0's first try.
