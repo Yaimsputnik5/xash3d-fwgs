@@ -40,6 +40,7 @@ def main():
     ap.add_argument("--laps", type=int, default=1)
     ap.add_argument("--dwell", type=float, default=150)
     ap.add_argument("--bots", type=int, default=10)
+    ap.add_argument("--navwait", type=float, default=900, help="longest wait for a map's nav mesh to build")
     ap.add_argument("--join", default="spec")
     ap.add_argument("--cmd", action="append", default=[])
     a = ap.parse_args()
@@ -68,7 +69,18 @@ def main():
                 rig.send("jointeam 6")
             else:
                 rig.send("jointeam %d" % (2 if a.join == "ct" else 1)); rig.send("joinclass 5")
+            navstart = len(rig.lines)
             rig.send("bot_quota %d" % a.bots)
+            # a map without a .nav builds it at the first bot: wait for it
+            # (minutes on a big map) before the timed play
+            rig.pump(5)
+            if any("Failed to load 'maps/%s.nav'" % m in s for s in rig.lines[start:]):
+                end = time.time() + a.navwait
+                while time.time() < end and not any("Navigation file" in s and "saved" in s for s in rig.lines[navstart:]):
+                    if not rig.pump(2):
+                        break
+                rig.event("%s: nav built in %.0f s" % (m, a.navwait - (end - time.time())))
+                rig.sample(lap, m, "nav")
             rig.pump(a.dwell)
             rig.send("status"); rig.wait_mark()
             rig.sample(lap, m, "played")

@@ -44,6 +44,10 @@ patch_cs16_source() {
 	local mm="$cssrc/3rdparty/mainui_cpp/menus/Main.cpp"
 	perl -0pi -e 's/(if\( gMenu\.m_gameinfo\.trainmap\[0\] && stricmp\( gMenu\.m_gameinfo\.trainmap, gMenu\.m_gameinfo\.startmap \) != 0)( \))/$1\n\t\t&& []{ char path[96]; snprintf( path, sizeof( path ), "maps\/%s.bsp", gMenu.m_gameinfo.trainmap ); return EngFuncs::FileExists( path ) != 0; }( )$2/' "$mm"
 	grep -q 'return EngFuncs::FileExists( path ) != 0; }( ) )' "$mm" || { echo "cs16-client: Hazard course patch didn't apply"; return 1; }
+	# View readme's hint is a string no list has (upstream): the main menu
+	# showed "StringsList_194"
+	perl -pi -e 's/L\( "StringsList_194" \)/L( "Read the game\x27s readme file." )/' "$mm"
+	grep -q "L( \"Read the game's readme file.\" )" "$mm" || { echo "cs16-client: readme hint patch didn't apply"; return 1; }
 	patch_menu_buttons "$cssrc/3rdparty/mainui_cpp" || return 1
 	patch_menu_text "$cssrc/3rdparty/mainui_cpp" || return 1
 	patch_cs_play_first "$cssrc/3rdparty/mainui_cpp" || return 1
