@@ -26,6 +26,24 @@ patch_cs16_source() {
 	local fru="$cssrc/cl_dll/particleman/CFrustum.cpp"
 	perl -pi -e 's/^#define GL_PROJECTION_MATRIX 0x0BA1$/#define GL_PROJECTION_MATRIX 0x0BA7/' "$fru"
 	grep -q '^#define GL_PROJECTION_MATRIX 0x0BA7$' "$fru" || { echo "cs16-client: particle frustum patch didn't apply"; return 1; }
+	# An empty text message (round start, with bots) makes the HUD's
+	# StripEndNewlineFromString read the byte before it: index -1.
+	local tm="$cssrc/cl_dll/text_message.cpp"
+	perl -0pi -e 's/(int s = strlen\( str \) - 1;\r?\n\tif \( )(str\[s\] == \x27\\n\x27 \|\| str\[s\] == \x27\\r\x27 \))/$1s >= 0 \&\& ( $2 )/' "$tm"
+	grep -q 'if ( s >= 0 && ( str\[s\]' "$tm" || { echo "cs16-client: StripEndNewlineFromString patch didn't apply"; return 1; }
+	# Temporary entities that trace along their velocity (FTENT_BODYTRACE)
+	# traced to a vector whose block had ended: the trace's end point was a
+	# dead stack slot (AddressSanitizer: stack-use-after-scope). The vectors
+	# now live as long as the trace.
+	local ent="$cssrc/cl_dll/entity.cpp"
+	perl -0pi -e 's/(\t+)(pmtrace_t pmtrace;\r?\n\t+Vector \*p_vEndPos;)(\r?\n)(.*?)\t+Vector vVel, vEndPos;\r?\n/$1$2$3$1Vector vVel, vEndPos;$3$4/s' "$ent"
+	[ "$(grep -c 'Vector vVel, vEndPos;' "$ent")" = 1 ] && perl -0ne 'exit( /Vector \*p_vEndPos;\r?\n\t+Vector vVel, vEndPos;/ ? 0 : 1 )' "$ent" || { echo "cs16-client: temp entity trace patch didn't apply"; return 1; }
+	# Hazard course (Training) only when its map is there: players' copies
+	# from before Steam's 2013 update have no tr_1, and the button ended in a
+	# Host_Error ("Could not load model maps/tr_1.bsp").
+	local mm="$cssrc/3rdparty/mainui_cpp/menus/Main.cpp"
+	perl -0pi -e 's/(if\( gMenu\.m_gameinfo\.trainmap\[0\] && stricmp\( gMenu\.m_gameinfo\.trainmap, gMenu\.m_gameinfo\.startmap \) != 0)( \))/$1\n\t\t&& []{ char path[96]; snprintf( path, sizeof( path ), "maps\/%s.bsp", gMenu.m_gameinfo.trainmap ); return EngFuncs::FileExists( path ) != 0; }( )$2/' "$mm"
+	grep -q 'return EngFuncs::FileExists( path ) != 0; }( ) )' "$mm" || { echo "cs16-client: Hazard course patch didn't apply"; return 1; }
 	patch_menu_buttons "$cssrc/3rdparty/mainui_cpp" || return 1
 	patch_menu_text "$cssrc/3rdparty/mainui_cpp" || return 1
 	patch_cs_play_first "$cssrc/3rdparty/mainui_cpp" || return 1

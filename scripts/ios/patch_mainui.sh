@@ -26,11 +26,17 @@ patch_menu_text() {
 }
 
 # Counter-Strike's main menu: Play CS first, not under Training,
-# Configuration and Load Game
+# Configuration and Load Game. The list is laid out from the bottom up, so
+# Multiplayer's place moves to just before the topmost items (Resume,
+# Disconnect, Console), whichever of the other buttons the game shows.
+# (Upstream now places New Game only when it's shown: the old patch put
+# Multiplayer in that branch, never taken in CS, leaving it at the screen's
+# top left corner.) The check is on the result's order, not the old text.
 patch_cs_play_first() {
 	local f="$1/menus/Main.cpp"
-	perl -0pi -e 's/(\tmultiPlayer\.SetCoord\( hoffset, yoffset \);\r?\n\tyoffset -= ygap;\r?\n)(.*?)(\tnewGame\.SetCoord\( hoffset, yoffset \);)/$2$1$3/s; s/(\tAddItem\( multiPlayer \);\r?\n)(.*?)(\tAddItem\( readme \);)/$2$3/s; s/(\tAddItem\( newGame \);\r?\n)/$1\tAddItem( multiPlayer );\n/' "$f"
-	if ! perl -0ne 'exit( /multiPlayer\.SetCoord\( hoffset, yoffset \);\r?\n\tyoffset -= ygap;\r?\n\r?\n?\tnewGame\.SetCoord/ ? 0 : 1 )' "$f"; then
+	perl -0pi -e 's/\tmultiPlayer\.SetCoord\( hoffset, yoffset \);\r?\n\tyoffset -= ygap;\r?\n//; s/(\r?\n)(\tif\( connected \)\r?\n\t\{\r?\n\t\tresumeGame\.SetCoord)/$1\tmultiPlayer.SetCoord( hoffset, yoffset );$1\tyoffset -= ygap;$1$1$2/; s/(\tAddItem\( multiPlayer \);\r?\n)(.*?)(\tAddItem\( readme \);)/$2$3/s; s/(\tAddItem\( newGame \);\r?\n)/$1\tAddItem( multiPlayer );\n/' "$f"
+	if [ "$(grep -c 'multiPlayer\.SetCoord' "$f")" != 1 ] || [ "$(grep -c 'AddItem( multiPlayer )' "$f")" != 1 ] \
+		|| ! perl -0ne 'exit( /newGame\.SetCoord.*?multiPlayer\.SetCoord\( hoffset, yoffset \);\r?\n\tyoffset -= ygap;\r?\n\r?\n\tif\( connected \)/s ? 0 : 1 )' "$f"; then
 		echo "Play CS first patch didn't apply to $f"
 		return 1
 	fi

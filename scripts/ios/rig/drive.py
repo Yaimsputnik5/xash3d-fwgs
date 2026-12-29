@@ -35,7 +35,7 @@ CHAIN = {
                "ba_xen6 ba_power1 ba_power2 ba_teleport2 ba_outro").split(),
 }
 
-ALERT = re.compile(r"Error|ERROR|Host_Error|Sys_Error|Segmentation|AddressSanitizer|LeakSanitizer|"
+ALERT = re.compile(r"Error|\bERROR\b|Host_Error|Sys_Error|Segmentation|AddressSanitizer|LeakSanitizer|"
                    r"runtime error|overflow|can't find|Couldn't open|not found|missing|FATAL|Assert")
 
 

@@ -43,3 +43,34 @@ the game data beyond file names and counts.
   written here. Question for the lead: ship our own in extras.pk3?
 - CS-4 (note): no maps/*.nav in the data: the first bot on each map builds
   the nav mesh (~60 s on the asan rig for de_dust2), saved to cstrike/maps.
+- CS-5 (fixed, patch_cs16.sh): text_message.cpp StripEndNewlineFromString
+  reads str[-1] for an empty message (round start with bots): ASan
+  heap-buffer-overflow, every round.
+- CS-6 (fixed, patch_cs16.sh): entity.cpp HUD_TempEntUpdate traces
+  FTENT_BODYTRACE temp entities to `vEndPos`, a vector whose block had ended
+  (ASan stack-use-after-scope, caught in the engine's PM_PlayerTraceExt; the
+  engine isn't built to recover, so the game stopped). Both de_dust2 runs at
+  the first round.
+- CS-7 (open): the iOS menu text patch (x1.25) makes the multi-line map
+  description in CS's team menu overlap line on line and run past its box;
+  without the patch it's tight but readable. Cause not found yet.
+- CS-8 (fixed, patch_mainui.sh): patch_cs_play_first no longer fit upstream
+  (New Game's place is now inside `if( bShowNewGame )`, never true in CS):
+  Multiplayer got no position and sat at the screen's top left corner, over
+  the title, under a notch on a phone. The check passed anyway. The patch now
+  places it just before the topmost items and checks the resulting order.
+- CS-9 (fixed, patch_cs16.sh): "Hazard course" was shown with no tr_1 map
+  (pre-2013 data) and ended in Host_Error "Could not load model
+  maps/tr_1.bsp". Shown only when the map exists (Load game goes with it).
+- Note: `newgame` in cstrike starts c0a0 (no startmap in CS's liblist, the
+  engine's default) from the valve folder: not reachable from CS's menus.
+- Note: on iOS touch_enable is forced 0 (ios_touch_glue.c: the app's overlay
+  replaces the engine's touch buttons), so cs16-client's own touch layout
+  (buy/team/radio/numbered-menu buttons, extras.pk3's touch/) is never shown.
+  Team, class and buy menus are mainui windows (tappable); the team menu
+  opens by itself on joining, but nothing on the overlay opens the buy menu
+  (`buy`), the scoreboard (+showscores), radio, drop or nightvision: only
+  the console. touch.cfg also names touch_profiles/phone_ahsim.cfg, which
+  doesn't exist (the presets are in touch_presets/).
+- Note: the data's sprites/hud.txt says 215 entries and has 190 (Valve's
+  file); "d_trigger_hurt sprite not found" falls back to the skull, as on PC.
