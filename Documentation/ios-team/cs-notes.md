@@ -127,3 +127,10 @@ the game data beyond file names and counts.
   $16000 down to $12200, with the HUD showing -1000 for the last item.
   `cancelselect` doesn't close the window; its own 0 CANCEL does (by touch,
   with the overlay hidden while it's open).
+- Rig note: tour2's cs_backalley had no bots (12 rounds, 0 kills, no nav).
+  I had removed the loose BotProfile.db and replaced w-asan's extras.pk3
+  while the game ran, so it was reading the old pk3, which has no profiles
+  ("Cannot access bot profile database"). That's an artifact of the run, not
+  a game bug: it's re-run alone. From now on every parallel run gets its own
+  `cp -al` copy of the game folder, and data isn't changed under a running
+  game.
