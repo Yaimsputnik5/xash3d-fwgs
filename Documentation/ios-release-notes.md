@@ -35,7 +35,7 @@ Already in ios-v0.1, the first numbered release:
 - **Half-Life, Opposing Force, Blue Shift and Counter-Strike 1.6** in one app (Counter-Strike experimental), picked on its *Choose a game* screen, which says for each game whether it's ready or which folder is missing.
 - **Touch controls** in the same style as the owner's other iOS ports (Jedi Knight, Serious Sam): a move stick where your left thumb lands, drag to look, FIRE with DUCK, USE and JUMP around it, ALT fire and RELOAD, and LIGHT for the flashlight (in Opposing Force, the night vision).
 - **A weapon wheel:** slide from NEXT WPN and pick a weapon by its HUD icon, with its ammo shown; in single player the game holds still while it's open.
-- **SAVE and LOAD:** tap for the game's save and load menus, hold for a third of a second to quick save or quick load.
+- **SAVE and LOAD:** tap for the game's save and load menus, hold for a third of a second to quick save or quick load. In Counter-Strike, which has no saving, those two buttons are **BUY** and **SCORES**.
 - **Metal graphics, up to 120 FPS:** the game draws with Metal on iOS 18 and newer (OpenGL ES 3.0 through ANGLE), and runs at 60 or 120 frames a second (hold FPS in MENU's tray).
 - **Tilt aiming (gyro)**, off until you switch it on, and controls you can make fainter (OPACITY, now in BUTTONS) or mirror to the other side (CTRL).
 - **The camera:** photos, selfies with the characters near you, bursts, a cinematic burst, and Action Freeze, a free camera around a frozen moment.
@@ -87,6 +87,10 @@ Exact positions shift a little to fit your screen; the buttons stay clear of the
 #### SAVE and LOAD: tap for the menu, hold for a quick one
 
 **Tap SAVE** for the game's Save Game menu and **tap LOAD** for its Load Game menu, to pick a slot. **Hold SAVE** for about a **third of a second** to make a quick save, and **hold LOAD** to load it: a ring fills round the button, then it happens. **Why the hold?** So a stray touch near the top of the screen can't save over your quick save, or throw away your progress by loading: a tap only opens a menu. Sliding your finger off the button before the ring is full cancels, and if both are held, SAVE wins. In a network game there's no saving or loading.
+
+#### Counter-Strike: BUY and SCORES
+
+In Counter-Strike, SAVE and LOAD's buttons become **BUY** and **SCORES**, in the same places (they move, resize and fade with BUTTONS just as SAVE and LOAD do, and keep where you put them). **Tap BUY** for the buy menu, then tap what you want in it; as on a PC, you can buy only in your buy zone and during buy time. **Hold SCORES** to see the scoreboard, like Tab on a PC; it goes when you let go. They never save or load. Radio commands and dropping a weapon have no buttons yet.
 
 #### MENU and its hidden tray
 

@@ -56,7 +56,10 @@ The same touch controls as the OpenJKDF2 (Jedi Knight) and Serious Sam iOS ports
   camera (middle), the cheat's λ (once CHEAT is on), SAVE and LOAD (tap: the game's Save
   Game / Load Game menu, `menu_savegame` / `menu_loadgame`; hold 0.3 s with a ring: quick
   save / quick load; sliding off cancels, SAVE wins a tie; in a network game a tap only
-  says there's no saving or loading there), MENU.
+  says there's no saving or loading there), MENU. In Counter-Strike (`IOS_GameIsCS`,
+  the game folder is `cstrike`) SAVE and LOAD's spots are BUY (tap: `buy`) and
+  SCORES (held: `+showscores`), with SAVE and LOAD's moves, sizes and opacity, and no
+  hold actions; the engine side also drops any save or load action in Counter-Strike.
 - **NEXT WPN:** tap = next weapon with ammo; a 10 pt slide opens the weapon wheel at
   once; a 0.3 s hold opens it to tap. One slice per weapon (HUD icon, ammo; no ammo
   faded), the bottom gap cancels, a haptic tick per slice, and a single player game
