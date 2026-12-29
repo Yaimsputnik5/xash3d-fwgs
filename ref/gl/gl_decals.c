@@ -56,6 +56,15 @@ static int	gDecalCount;
 
 void R_ClearDecals( void )
 {
+	// free the polys first: zeroing the pool alone lost them, a few KB
+	// of the render pool at every new map (their surfaces may be gone
+	// with the old map, so don't unlink, just free)
+	for( int i = 0; i < MAX_RENDER_DECALS; i++ )
+	{
+		if( gDecalPool[i].polys )
+			Mem_Free( gDecalPool[i].polys );
+	}
+
 	memset( gDecalPool, 0, sizeof( gDecalPool ));
 	gDecalCount = 0;
 }

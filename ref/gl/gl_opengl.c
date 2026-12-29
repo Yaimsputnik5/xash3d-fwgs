@@ -1389,6 +1389,9 @@ void R_Shutdown( void )
 	GL2_ShimShutdown();
 #endif
 
+	// the decal polys live in r_temppool: drop them with it, so that
+	// R_ClearDecals after a restart won't free them again
+	R_ClearDecals();
 	Mem_FreePool( &r_temppool );
 
 #if XASH_GL4ES
