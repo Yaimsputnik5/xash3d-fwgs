@@ -65,6 +65,12 @@ for entry in ios-ag:ag ios-coop:valve:hlcoop; do
 	IFS=: read -r br dir lib <<< "$entry"; hs="$B/hlsdk-$br"
 	[ -d "$hs" ] || git clone -q --depth 1 --recursive --shallow-submodules -b "$br" https://github.com/sithewok13-dev/hlsdk-portable "$hs"
 	git -C "$hs" checkout -q -- . ; patch_hlsdk_ammo "$hs"
+	# the rig's own test hook (never in the iOS build): "rig_frag N [world]"
+	# has the player issuing it (or the world) kill player N through the
+	# normal damage path, so kill-driven rules (Gun Game, LMS, co-op
+	# respawns) can be checked without bots
+	perl -0pi -e 's/(void ClientCommand\( edict_t \*pEntity \)\r?\n\{.*?\tentvars_t \*pev = &pEntity->v;\r?\n)/$1\n\tif( FStrEq( pcmd, "rig_frag" ))\n\t{\n\t\tCBaseEntity *pVictim = UTIL_PlayerByIndex( atoi( CMD_ARGV( 1 )));\n\t\tALERT( at_console, "rig_frag %s: %s\\n", CMD_ARGV( 1 ), pVictim ? ( pVictim->IsAlive( ) ? "killed" : "not alive" ) : "no such player" );\n\t\tif( pVictim && pVictim->IsAlive( ))\n\t\t\tpVictim->TakeDamage( pev, CMD_ARGC( ) > 2 ? VARS( INDEXENT( 0 )) : pev, 10000, DMG_BULLET | DMG_NEVERGIB );\n\t\treturn;\n\t}\n/s' "$hs/dlls/client.cpp"
+	grep -q '"rig_frag"' "$hs/dlls/client.cpp" || { echo "rig_frag hook didn't apply to $hs"; exit 1; }
 	extra=""; [ -n "$lib" ] && extra="-DSERVER_LIBRARY_NAME=$lib -DBUILD_CLIENT=OFF"
 	rm -rf "$hs/build" "$hs/stage"
 	( cmake -S "$hs" -B "$hs/build" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS_DEBUG="$CFL" -DCMAKE_CXX_FLAGS_DEBUG="$CFL" \

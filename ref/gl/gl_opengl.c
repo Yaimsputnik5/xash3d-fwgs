@@ -1186,7 +1186,9 @@ void GL_InitExtensions( void )
 	if( GL_Support( GL_TEXTURE_2D_RECT_EXT ))
 		pglGetIntegerv( GL_MAX_RECTANGLE_TEXTURE_SIZE_EXT, &glConfig.max_2d_rectangle_size );
 
-	Q_snprintf( value, sizeof( value ), "%i", glConfig.max_2d_texture_size );
+	// at most GoldSrc's 512: the cvar does nothing here, but game code
+	// checks it (AG's client disconnects from an AG server above 512)
+	Q_snprintf( value, sizeof( value ), "%i", Q_min( glConfig.max_2d_texture_size, 512 ));
 	gEngfuncs.Cvar_Get( "gl_max_size", value, 0, "opengl texture max dims (compatibility cvar, does nothing)" );
 	gEngfuncs.Cvar_SetValue( "gl_anisotropy", bound( 0, gl_texture_anisotropy.value, glConfig.max_texture_anisotropy ));
 
