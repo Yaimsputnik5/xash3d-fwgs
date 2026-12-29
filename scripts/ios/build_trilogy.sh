@@ -66,6 +66,8 @@ build_hlsdk() {
 	git clone --recursive --depth 1 -b "$branch" "$repo" "$src" || return 1
 	git -C "$src" log -1 --format='hlsdk %h %s'
 	patch_hlsdk_ammo "$src" || return 1
+	# the client's own fixes, for branches that build it
+	[ -n "$lib" ] || patch_hlsdk_voicebitmaps "$src" || return 1
 
 	# Release builds of hlsdk are broken on iOS upstream, so build Debug,
 	# like scripts/gha/build_ios.sh does. Asserts are off: iOS keeps a game

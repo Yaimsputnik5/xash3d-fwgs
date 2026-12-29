@@ -28,7 +28,7 @@ ba_teleport2 ba_power1 ba_power2 (back to ba_power1, ba_teleport2) ba_outro
 | id | game/map | what | status |
 |----|----------|------|--------|
 | OFBS-1 | OF of1a1 (after of0a0) | segfault in Mesa: CL_DrawTracers -> GL2_End -> glDrawRangeElementsBaseVertex with a wrong start/end range | fixed, ref/gl/gl2_shim |
-| OFBS-2 | all (client, hlsdk) | ASan new-delete-type-mismatch in CVoiceStatus::FreeBitmaps (vgui TGA bitmaps), each level | open, harmless-looking |
+| OFBS-2 | all three games (client, hlsdk) | leak: the 9 voice icons' pixels (~15.7 KB) at every level load; ASan new-delete-type-mismatch | fixed, patch_hlsdk.sh patch_hlsdk_voicebitmaps |
 
 ### OFBS-1
 Repro (before): map of0a0, 40 s, map of1a1: 5 crashes in 8 runs, ~1 s into
@@ -45,6 +45,58 @@ Phone: ANGLE (Metal) or Apple GLES 3.0; whether either takes this path
 shim as BUF_STOR COHERENT ASYNC INC VAO (Mesa has EXT_buffer_storage); the
 phone very likely has no buffer storage, so the rig should also be tried
 with -nobufstor to match.
+
+### OFBS-2
+CVoiceStatus::VidInit (every map load) deletes its nine VGUI bitmaps and
+loads them again. VGUI's Bitmap has no destructor (the API's headers), so
+FreeVGUI's pixel buffer (new[] in Bitmap::setSize) is never freed; one icon is
+also deleted through an Image pointer. The iOS client links FreeVGUI
+statically (hlsdk CMakeLists: USE_STATIC_FREEVGUI on non-x86), so the phone
+has it too (not measured on a phone). Same voice_status.cpp in master, opfor
+and bshift.
+Check: 8 OF maps by `map`, LSan at exit with dlclose made a no-op
+(LD_PRELOAD, so the client's frames are named): before 125,952 bytes in 72
+blocks from vgui::Bitmap::setSize (8 x 9), 16 type-mismatch reports; after
+none of either. Other client leaks are one-time (VGUI startup, same count in
+2-map and 8-map runs).
+
+## Exits (scripts kept in /home/rig/ofbs on the rig, not committed)
+
+exit.py: per map, `map`, god, notarget, impulse 101, health 77, then stand
+where a walker first touches the forward trigger_changelevel (hull overlaps
+the trigger and its trigger_transition, not the next map's return trigger),
+or, for use-only ones, stand in the transition volume / at the landmark and
+fire it. Checks: level changes by itself, health 77, inventory weapons
+(weapon_* entities with no model) the same, place relative to the landmark.
+
+Results (Linux, ASan): every forward exit of OF (boot camp and main) and
+BS (Hazard Course and main) changes level by itself with health and weapons
+carried, except:
+- of3a1b -> of3a1: use-only, no name: of3a1b is the bad-teleport trap
+  (of3a1's tele_bad_mgr), no way out by design (game data, same on PC).
+- of6a5 -> of7a0, ba_teleport2 -> ba_outro: no weapons after: the endings.
+- of1a5 -> of1a5b: weapons left behind when fired by my script, because
+  the player was 349 units from the landmark (moved after my teleport); HL
+  only carries what is in the landmark's PVS. A real player rides the train
+  to it. Test artefact, not a bug (not proven by a real ride).
+- big "landmark offset" moves (of1a4b, of3a2, of5a4, of6a4/4b, trams,
+  teleports): arrivals inside scripted rides or falls after my placement;
+  not checked one by one yet.
+
+## Cheat ammo (ios_cheat_ammo 1), OF, of1a2, all 23 weapons
+HUD messages (CurWeapon clip, AmmoX reserve) logged by a rig-only engine
+print. Fire 3 s, alt-fire 2 s (not the displacer's: it goes to Xen),
+reload: every clip stays at max (max-1 for the frame of each shot, then
+max), every reserve full, reload does nothing, nothing breaks: displacer
+(uranium 80..100 per shot, refilled), shock rifle, spore launcher (both
+fire modes), grapple, M249, sniper, Desert Eagle, penguins (not given by
+impulse 101). Phone: not checked.
+
+## Missing files (same data on PC as far as I can tell)
+- of6a5 ambient_generic genearrivesound: "ambience/port_suckout1" without
+  .wav (silent; another one in the map has the .wav).
+- gonome/gonome_step1.wav (gonome.mdl events), ambience/wood2.wav: not in
+  the data.
 
 ## Per-map
 
