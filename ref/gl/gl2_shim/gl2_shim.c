@@ -962,8 +962,14 @@ static void GL2_FlushPrims( void )
 			 * When DrawRangeElementsBaseVertex unavailiable, we need build 4 different index arrays (as sequence have period 4)
 			 * or just put 0-4 offset when it's availiable
 			 * */
+			// start and end bound the indices as read, before basevertex is
+			// added: they run from startindex rounded down to 4. Passing
+			// startindex itself (wrong whenever it isn't a multiple of 4) is
+			// undefined, and Mesa then fetches vertices outside the range and
+			// crashes (seen in Opposing Force's tracers, iOS rig)
+			const GLuint first = startindex - startindex % 4;
 			pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, gl2wrap.triquads_ibo[0] );
-			pglDrawRangeElementsBaseVertex( GL_TRIANGLES, startindex, startindex + count,
+			pglDrawRangeElementsBaseVertex( GL_TRIANGLES, first, first + count - 1,
 				Q_min( count / 4 * 6, TRIQUADS_SIZE * 6 - startindex ), GL_UNSIGNED_SHORT,
 				(void *)(size_t)( startindex / 4 * 6 * 2 ), startindex % 4 );
 			pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, 0 );
