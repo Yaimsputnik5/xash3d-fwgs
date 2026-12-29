@@ -356,8 +356,12 @@ static BOOL WriteAgModes( NSString *agdir )
 	for( int i = 0; i < (int)NUM_AG_MODES; i++ )
 	{
 		const ag_mode_t *m = &ag_modes[i];
-		// AG reads the first two lines as the mode's name and description
-		NSString *text = [NSString stringWithFormat:@"// %s\n// %s\n%@%s", m->title, m->about, kAgBase, m->settings];
+		// AG reads the first two lines as the mode's name and description.
+		// The name goes to every client's HUD in a 16 byte buffer it strcpy's
+		// into (AgHudSettings::MsgFunc_Settings): a longer title aborts the
+		// client, so those go by their short name in capitals ("LMS")
+		NSString *title = strlen( m->title ) < 16 ? @( m->title ) : @( m->name ).uppercaseString;
+		NSString *text = [NSString stringWithFormat:@"// %@\n// %s\n%@%s", title, m->about, kAgBase, m->settings];
 		NSString *path = [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"mm_%s.cfg", m->name]];
 
 		ok = [text writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil] && ok;

@@ -72,6 +72,8 @@ def write_ag_modes(agdir):
     d = os.path.join(agdir, "gamemodes")
     os.makedirs(d, exist_ok=True)
     for name, title, about, settings in modes:
+        # as WriteAgModes: the AG HUD holds the name in 16 bytes
+        title = title if len(title) < 16 else name.upper()
         with open(os.path.join(d, "mm_%s.cfg" % name), "w") as f:
             f.write("// %s\n// %s\n%s%s" % (title, about, base, settings))
     return [m[0] for m in modes]
