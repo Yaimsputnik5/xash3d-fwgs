@@ -56,6 +56,13 @@ static int	gDecalCount;
 
 void R_ClearDecals( void )
 {
+	// the polys too: a new map dropped them all, the whole pool's worth
+	for( int i = 0; i < MAX_RENDER_DECALS; i++ )
+	{
+		if( gDecalPool[i].polys )
+			Mem_Free( gDecalPool[i].polys );
+	}
+
 	memset( gDecalPool, 0, sizeof( gDecalPool ));
 	gDecalCount = 0;
 }
