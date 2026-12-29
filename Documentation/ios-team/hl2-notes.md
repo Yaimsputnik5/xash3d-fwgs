@@ -24,6 +24,16 @@ Real links (-> forward, <- back), first-visit order:
   Before 8/8 ASan runs crashed (CL_DrawTracers -> GL2_End -> FlushPrims:966), after 0/8.
   Plain build 0/3 crashes before (glibc heap readable before the buffer). Phone: unknown whether
   ANGLE-Metal exposes GL_EXT_buffer_storage (see "GL2_ShimInit: config:" in a phone log).
+- HL2-2 leak (all builds, every map load, also every save load): ref/gl R_NewMap ->
+  R_ClearDecals memsets gDecalPool without freeing each decal's mesh (polys, allocated in
+  r_temppool on its first draw, gl_decals.c R_DecalCreatePoly). r_temppool ("Render Zone") lives
+  as long as the renderer, so the meshes pile up; LeakSanitizer can't see it (freed at shutdown).
+  Found by mem1: Render Zone 451 KB -> 905 KB -> 1363 KB at the end of laps 1-3 (+455 KB a lap,
+  every other pool flat); memlist 0 shows the growth all at gl_decals.c:525 (+346 allocations,
+  +49 KB over 8 map loads). Fix: R_FreeDecalPolys() before R_ClearDecals in R_NewMap (not in
+  R_Init: after a renderer restart gDecalPool points into the freed pool). After: the same probe
+  shows no change in Render Zone. ref/soft has the same pattern (not used on iOS; untouched).
+  Bigger on the phone for players who shoot a lot: each decal on screen is one mesh.
 
 ## Rig notes for the lead
 - drive.py's ALERT regex misses the engine's crash line ("Crash: signal 11 ...") and the engine then
@@ -45,6 +55,24 @@ Real links (-> forward, <- back), first-visit order:
   corrupts the other's level states (cost me two contaminated full runs: "missing .HL1", "doubled
   weapons", "load lands in another map" were all this). Probes now use w-asan-p (cp -al copy, own save/).
 
+- Player placed inside the floor (leaf 0 = solid, outside every PVS): the game then carries no
+  weapons (ChangeList uses the landmark's PVS; MOVETYPE_FOLLOW weapons are tested by the player's
+  box). chain.py now picks a height where feet and head are in open leaves (open_z). Not a game bug.
+- c2a3e (capture cutscene) freezes the player (trigger_camera, FL_FROZEN) for ~16 s; it ends by
+  itself, also after a save/load in the middle (checked). Leaving earlier (only the rig can) keeps
+  FL_FROZEN on every later map. chain.py waits 22 s there (SETTLE).
+- c4a3 -> c5a1 is fired by the Nihilanth death sequence. Its trigger brush sits above head height,
+  and c5a1 has a mirror trigger at the same landmark offset: putting the player in it directly
+  ping-pongs c4a3 <-> c5a1 (5 changes). Unreachable in play; the chain uses the real sequence.
+- c3a2f -> c3a2c has three exits; c3a2_cf is a ladder shaft (func_ladder z -1788..-1328 in both
+  maps, a trigger sheet at the top in c3a2f and a mirror one lower in c3a2c). A teleported player
+  is not on the ladder, falls through c3a2c's sheet and is back in c3a2f within a second. As on PC
+  if you let go of the ladder; the chain takes the walk-through exit c3a2_fc (PREFER).
+- Arrivals in c4a3 and c4a1a stand on an invisible func_breakable that a trigger_auto (delay 10)
+  breaks: the player hangs ~10 s, then falls (1344 units into c4a3's pool, 240 in c4a1a). Map
+  design. Save checks made during the fall "moved"; the chain now waits there (SETTLE).
+- c2a3e drops the player into the compactor (z 680 -> 504) right after the cutscene: same.
+
 ## Natural sequences (rig, ASan build, on 2e8e666)
 - On A Rail blast doors (c2a2g): first button press opens them, second closes them; the close
   fires c2a2gc2a2htrans -> c2a2h by itself (door netname fires on close; doors start shut). OK.
@@ -54,6 +82,11 @@ Real links (-> forward, <- back), first-visit order:
 - Lambda Core teleport (c3a2d): trigger -> go -> c4a1 in 3 s. OK.
 - Gonarch's portal (c4a2b) -> c4a1a; Xen portals c4a1a->b, c4a1e->f, c4a1f->c4a3: OK.
 - Nihilanth (c4a3): health 0 -> death sequence -> c5a1 by itself after 31 s, weapons gone. OK.
+- Endgame (c5a1), both endings: idling ("loser") runs to the end credits with no errors; accepting
+  (win_cam, end_hired_title) runs end1..end3. OK.
+- Saves from earlier maps: a c1a4k save loads from c3a2 (map, position, 14 weapons). A c2a1 save
+  loaded after going on to c2a1a resets the later maps (c2a1b is fresh again: no .HL1), and the
+  later save still loads in c2a1a and carries on. OK.
 
 ## Not bugs (checked)
 - Health rising by itself after some loads (c2a2e/f): HL's drown recovery (CheckTimeBasedDamage
@@ -66,3 +99,28 @@ Real links (-> forward, <- back), first-visit order:
 - "No spawn function for ammo_9mmARclip" (c2a4f) and "Can't instance func_breakable": map data /
   dormant breakables, same on PC.
 - "unexpected end of sprites/hud.txt (257 should be 247)": the data file's header count; harmless.
+- "Could not load sound debris/beamstart13.wav" (c4a1c, c4a1d), "ambience/explode.wav" (c2a5e):
+  the maps name sounds that the retail data does not have. Same on PC.
+- "RestoreDecal: couldn't restore entity index N" (c2a5e -> c2a5f): a decal on a brush entity that
+  is not carried; the engine re-traces it onto the world (upstream code path).
+- "OpenGL Error: GL_INVALID_ENUM while uploading *default" at every start: left over from
+  glGetIntegerv(GL_MAX_TEXTURE_UNITS), which GLES doesn't have (MESA_DEBUG shows it); the engine
+  falls back to GL_MAX_TEXTURE_IMAGE_UNITS (32). Harmless; expect it on the phone too.
+- On A Rail blast doors need two presses; c2a5c's airlock sends an idle player back to c2a5b
+  (exit door opens 2 s after arrival, its close fires the change back): map logic. Not compared
+  with PC.
+
+## Memory (plain build, mem1: drive.py tour of c2a1..c5a1, 59 maps x 3 laps, dwell 3 s)
+- RSS: 268 MB at the first map, 288 MB by the end of lap 1, then flat: lap 2 287.6 -> 288.3,
+  lap 3 288.7 -> 285.9 (at the time of writing). Engine pools 22-33 MB, no trend across laps.
+  Growth found in one pool: Render Zone, +455 KB a lap = HL2-2 (decal meshes). Fixed in f1467d0.
+- mem2 (same tour, f1467d0): pools at the end of laps 1-3: 30.31, 30.31, 30.31 MB (mem1: 30.83,
+  31.39, 31.95); c2a1 on arrival 29.57, 29.50, 29.49 MB (mem1: 29.57, 30.05, 30.61).
+  RSS at the lap ends 282.6, 284.5, 290.5 MB (mem1 287.6, 288.7, 291.3): still a little rise
+  outside the engine's pools; a 5-lap probe (7 maps a lap) gave 270.8 -> 272.9 MB with no pool
+  and no texture growing (texture count 1059 every lap). Not explained: glibc fragmentation, Mesa
+  (llvmpipe keeps textures in process memory) or game-DLL mallocs. Needs a longer run / heaptrack.
+- texturelist's total grows ~0.37 MB a lap: only *dlight's size counter (GL_UploadTexture adds to
+  tex->size on every update of the dlight atlas without resetting it); the texture is re-specified
+  in place, 128x128. Cosmetic, not fixed.
+- ASan build: RSS 743 -> 837 MB over the chain (ASan quarantine), pools flat.
