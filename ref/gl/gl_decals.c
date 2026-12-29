@@ -60,6 +60,20 @@ void R_ClearDecals( void )
 	gDecalCount = 0;
 }
 
+// free the meshes of the old map's decals before R_ClearDecals drops them:
+// they are in r_temppool, which lives as long as the renderer, so every
+// map load lost them (about 8 KB a map on the rig). Not called from R_Init:
+// after a renderer restart gDecalPool still points into the freed pool
+void R_FreeDecalPolys( void )
+{
+	for( int i = 0; i < MAX_RENDER_DECALS; i++ )
+	{
+		if( gDecalPool[i].polys )
+			Mem_Free( gDecalPool[i].polys );
+		gDecalPool[i].polys = NULL;
+	}
+}
+
 // unlink pdecal from any surface it's attached to
 static void R_DecalUnlink( decal_t *pdecal )
 {

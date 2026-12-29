@@ -341,6 +341,7 @@ void DrawSingleDecal( decal_t *pDecal, msurface_t *fa );
 void R_EntityRemoveDecals( model_t *mod );
 void DrawDecalsBatch( void );
 void R_ClearDecals( void );
+void R_FreeDecalPolys( void );
 
 //
 // gl_fbo.c
