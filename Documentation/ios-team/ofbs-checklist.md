@@ -28,6 +28,7 @@ ba_teleport2 ba_power1 ba_power2 (back to ba_power1, ba_teleport2) ba_outro
 | id | game/map | what | status |
 |----|----------|------|--------|
 | OFBS-1 | OF of1a1 (after of0a0) | segfault in Mesa: CL_DrawTracers -> GL2_End -> glDrawRangeElementsBaseVertex with a wrong start/end range | fixed, ref/gl/gl2_shim |
+| OFBS-3 | all games (renderer) | leak: every decal's polygon (bullet holes, blood, map decals) at every level change and load | fixed, ref/gl/gl_decals.c |
 | OFBS-2 | all three games (client, hlsdk) | leak: the 9 voice icons' pixels (~15.7 KB) at every level load; ASan new-delete-type-mismatch | fixed, patch_hlsdk.sh patch_hlsdk_voicebitmaps |
 
 ### OFBS-1
@@ -59,6 +60,19 @@ Check: 8 OF maps by `map`, LSan at exit with dlclose made a no-op
 blocks from vgui::Bitmap::setSize (8 x 9), 16 type-mismatch reports; after
 none of either. Other client leaks are one-time (VGUI startup, same count in
 2-map and 8-map runs).
+
+### OFBS-3
+R_ClearDecals (R_NewMap, every level change and load) memset the decal
+array without freeing the polygons each decal had in r_temppool ("Render
+Zone"). Fix: free them there (their surfaces may be gone, so no unlink), and
+clear the decals before R_Shutdown frees the pool, so none points into a
+freed pool at the next R_Init. Check: drive.py, 8 OF maps, 3 laps, save+load
+each: before, engine pools +0.1 MB a lap at every map and Render Zone 0.3 KB
+-> 236 KB; after, pools identical every lap (of1a1 42.20 MB x3) and Render
+Zone a few KB (the current level's decals). The tour has only the maps' own
+decals; real play adds every bullet hole and blood splat, all of which
+leaked at each change. ref/soft has the same code (not used on iOS, not
+changed). Phone: not measured.
 
 ## Exits (scripts kept in /home/rig/ofbs on the rig, not committed)
 
