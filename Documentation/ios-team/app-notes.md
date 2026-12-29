@@ -61,3 +61,23 @@ H. LEVEL held: the counting toast's text is set each frame without
    placeToast, so a long chapter title keeps the toast's old width (cut).
 I. ios-port.md: "The engine hooks are small ... in input.c, cl_view.c and
    client.h": there are more now (host.c, launcher.c, ...).
+
+## Second pass
+
+- scripts/ios/patch_mainui.sh run on a copy of the pinned 3rdparty/mainui
+  (bb47191): both patches apply (minimize/quit gone; text 9/18 10/20 13/26
+  20/40 -> 11/23 13/25 16/33 25/50). patch_hlsdk.sh read: the ammo cheat goes
+  in at the top of CBasePlayer::ItemPostFrame, single player only; its check
+  counts the 2 lines that name IOS_CheatAmmo. Not run (needs the hlsdk clone).
+- ios_photo.c (begin/end/pause/post-render): the camera ends with the
+  overlay's releaseAll whenever the game leaves play; the pause it takes is
+  its own (paused_by_us), apart from the wheel's (held_by_wheel). Nothing
+  found.
+- Layout by reading, at 568x320 (the smallest landscape iPhone): the tray
+  holds 10 buttons at most (TAPS never shows), which start at x=86; MOVE
+  & SIZE's 540-wide bar fits; the cheat menu ends at y=290 of 320. Safe-area
+  insets are the same on both landscape sides, so the layout doesn't change
+  when the phone turns round. Needs a phone to see.
+- OPACITY: every ROW_MAIN button (λ, LIGHT's picture and CAMERA's inside
+  their views), the stick, the knob, the run marker and its line. Not the
+  toast or the FPS readout (text, on purpose by the comments).
