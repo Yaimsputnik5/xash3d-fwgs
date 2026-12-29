@@ -48,7 +48,7 @@ class Rig:
         self.mem = open(os.path.join(out, "memory.tsv"), "a")
         self.lines, self.buf, self.nmark, self.t0 = [], b"", 0, time.time()
         args = ["stdbuf", "-oL", "-eL", "./xash3d", "-game", game, "-dev", "1", "-windowed",
-                "-width", "852", "-height", "393", "-ref", "gles3compat", "-nointro",
+                "-width", "852", "-height", "393", "-ref", os.environ.get("RIG_REF", "gles3compat"), "-nointro",
                 "+set", "ios_cheat_ammo", "0", "+sv_cheats", "1", "+developer", "1"] + list(extra)
         env = dict(os.environ, XASH_RIG_STDIN="1", SDL_AUDIODRIVER="dummy", LD_LIBRARY_PATH=root,
                    ASAN_OPTIONS=os.environ.get("ASAN_OPTIONS",

@@ -51,9 +51,12 @@ the game data beyond file names and counts.
   (ASan stack-use-after-scope, caught in the engine's PM_PlayerTraceExt; the
   engine isn't built to recover, so the game stopped). Both de_dust2 runs at
   the first round.
-- CS-7 (open): the iOS menu text patch (x1.25) makes the multi-line map
-  description in CS's team menu overlap line on line and run past its box;
-  without the patch it's tight but readable. Cause not found yet.
+- CS-7 (fixed, patch_cs16.sh): with the iOS menu text patch, multi-line
+  text in CS's team and class menus ran into itself. cs16-client has a
+  second copy of the sizes (public/mainui/font/FontRenderer.h) that the
+  items use, while the fonts come from 3rdparty/mainui_cpp's: measured
+  charH 8 against a 10 px font. Both copies are patched now; screenshots
+  clean. (The engine's own mainui has one copy: HL's menus unaffected.)
 - CS-8 (fixed, patch_mainui.sh): patch_cs_play_first no longer fit upstream
   (New Game's place is now inside `if( bShowNewGame )`, never true in CS):
   Multiplayer got no position and sat at the screen's top left corner, over
@@ -64,6 +67,13 @@ the game data beyond file names and counts.
   maps/tr_1.bsp". Shown only when the map exists (Load game goes with it).
 - Note: `newgame` in cstrike starts c0a0 (no startmap in CS's liblist, the
   engine's default) from the valve folder: not reachable from CS's menus.
+- CS-11 (fixed, ios_weapons.c): the weapon wheel named CS weapons from
+  their class names (Hegrenade, Mp5navy, Deagle); CS's names added.
+- CS-12 (fixed, patch_cs16.sh): View readme's hint showed "StringsList_194".
+- Checked: buy menu by its commands (de_dust2, CT, $16000): m4a1 deagle
+  vesthelm hegren flash sgren defuser nvgs = $7000 off, $9000 left, as the
+  prices say; ak47 refused for CT. Radar, money, timer, armor, weapon slots
+  drawn; gles3compat's radar matches the desktop GL renderer within 4 levels.
 - Note: on iOS touch_enable is forced 0 (ios_touch_glue.c: the app's overlay
   replaces the engine's touch buttons), so cs16-client's own touch layout
   (buy/team/radio/numbered-menu buttons, extras.pk3's touch/) is never shown.

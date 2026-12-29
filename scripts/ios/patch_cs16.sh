@@ -50,6 +50,11 @@ patch_cs16_source() {
 	grep -q "L( \"Read the game's readme file.\" )" "$mm" || { echo "cs16-client: readme hint patch didn't apply"; return 1; }
 	patch_menu_buttons "$cssrc/3rdparty/mainui_cpp" || return 1
 	patch_menu_text "$cssrc/3rdparty/mainui_cpp" || return 1
+	# cs16-client has a second copy of the menus' text sizes, which the
+	# items take theirs from (the fonts come from the first): patched alone,
+	# glyphs were a quarter bigger than their lines, and multi-line text
+	# (the team and class menus' descriptions) ran into itself.
+	patch_menu_text "$cssrc/public/mainui" || return 1
 	patch_cs_play_first "$cssrc/3rdparty/mainui_cpp" || return 1
 }
 
