@@ -153,7 +153,7 @@ These have had the least testing of anything in the app.
 
 #### Small print
 
-- In single player the game holds still while the wheel, LEVEL or *Switch game* is open; a game with other players never holds still.
+- In single player the game holds still while the wheel, the cheat menu, LEVEL, MOVE & SIZE or *Switch game* is open; a game with other players never holds still.
 - The app keeps the screen on while you play.
 
 ### Known limitations

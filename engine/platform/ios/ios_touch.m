@@ -845,6 +845,7 @@ static CGFloat ButtonAlpha( int i, int on )
 		cam.contentMode = UIViewContentModeCenter;
 		cam.frame = btn_views[BTN_CAMERA].bounds;
 		[btn_views[BTN_CAMERA] addSubview:cam];
+		[cam release];
 	}
 	else btn_labels[BTN_CAMERA].text = @"PHOTO";
 
@@ -1680,6 +1681,9 @@ static CGFloat ButtonAlpha( int i, int on )
 	held_cmds = 0;
 	[self endStick];
 	[self closeTray];
+	// a wheel a second thumb opened by sliding from NEXT WPN: that thumb is
+	// let go of above, so it couldn't close it (it stayed up, the game held)
+	[self closeWheel:0];
 }
 
 - (void)startSequence:(int)type
@@ -3671,6 +3675,21 @@ static UIImage *TemplateImage( const unsigned char *rgba, int w, int h )
 	}
 }
 
+// another finger (not s) down on a button that holds this command: two
+// thumbs on FIRE, the first one lifted, still fires
+- (int)holdingCommand:(int)cmd except:(const slot_t *)s
+{
+	for( int i = 0; i < IOSTOUCH_MAX_TOUCHES; i++ )
+	{
+		const slot_t *o = &slots[i];
+
+		if( o != s && o->touch && o->role == ROLE_BUTTON && buttons[o->button].kind == KIND_HOLD && buttons[o->button].arg == cmd )
+			return 1;
+	}
+
+	return 0;
+}
+
 - (void)endTouch:(UITouch *)t cancelled:(int)cancelled
 {
 	slot_t *s = [self slotFor:t];
@@ -3689,12 +3708,15 @@ static UIImage *TemplateImage( const unsigned char *rgba, int w, int h )
 		const button_def_t *def = &buttons[b];
 		int tap = !cancelled && !s->off && !s->done;
 
-		[self setPressed:b on:0];
+		if( !( def->kind == KIND_HOLD && [self holdingCommand:def->arg except:s] ))
+			[self setPressed:b on:0];
 
 		switch( def->kind )
 		{
 		case KIND_HOLD:
-			held_cmds &= ~BIT_CMD( def->arg );
+			// (still held by another finger on it: kept)
+			if( ![self holdingCommand:def->arg except:s] )
+				held_cmds &= ~BIT_CMD( def->arg );
 			break;
 		case KIND_TAP:
 			if( tap && b == BTN_FREEZE_X )
