@@ -1,0 +1,28 @@
+diff --git a/cl_dll/aghl/aghudsettings.cpp b/cl_dll/aghl/aghudsettings.cpp
+index 665586c..7344a4a 100644
+--- a/cl_dll/aghl/aghudsettings.cpp
++++ b/cl_dll/aghl/aghudsettings.cpp
+@@ -122,16 +122,18 @@ int AgHudSettings::MsgFunc_Settings(const char *pszName,  int iSize, void *pbuf)
+ {
+ 	BEGIN_READ( pbuf, iSize );
+   
++  // the server's strings, cut to fit (a gamemode named 16 or more
++  // characters, "Last Man Standing", overflowed m_szGamemode)
+   g_iMatch        = READ_BYTE();
+-  strcpy(m_szGamemode,READ_STRING());
++  safe_snprintf(m_szGamemode,sizeof(m_szGamemode),"%s",READ_STRING());
+   m_iTimeLimit    = READ_BYTE();
+   m_iFragLimit    = READ_BYTE();
+   m_iFriendlyFire = READ_BYTE();
+   m_iWeaponstay   = READ_BYTE();
+-  strcpy(m_szVersion,READ_STRING());
+-  strcpy(m_szWallgauss,READ_STRING());
+-  strcpy(m_szHeadShot,READ_STRING());
+-  strcpy(m_szBlastRadius,READ_STRING());
++  safe_snprintf(m_szVersion,sizeof(m_szVersion),"%s",READ_STRING());
++  safe_snprintf(m_szWallgauss,sizeof(m_szWallgauss),"%s",READ_STRING());
++  safe_snprintf(m_szHeadShot,sizeof(m_szHeadShot),"%s",READ_STRING());
++  safe_snprintf(m_szBlastRadius,sizeof(m_szBlastRadius),"%s",READ_STRING());
+ 
+   if (0 == strcmp(m_szWallgauss,"1"))
+ 	  m_szWallgauss[0] = '\0';
