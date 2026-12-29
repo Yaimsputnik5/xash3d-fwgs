@@ -63,7 +63,9 @@ Not proven: that each scripted sequence plays as a player walking the map in ord
 ## Memory (plain build, drive.py 3 laps of these 43 maps, dwell 5 s, /home/rig/mem*/memory.tsv)
 
 Before HL1-4: RSS 258 -> 280 MB, flat from lap 2; pools +0.57 MB a lap (every map).
-After HL1-4: pools flat (lap ends 20.42, 20.42 MB); RSS lap 3 - lap 2 within +-4 MB.
+After HL1-4: pools flat (lap ends 20.42, 20.42, 20.42 MB); RSS lap 3 - lap 2 within +-4 MB.
+After HL1-4 + HL1-2 (6f77505): pools 20.42 MB at all three lap ends, per map lap 3 - lap 1
+within +-0.12 MB; RSS lap ends 265.9 / 266.7 / 265.9 MB; no errors in the console.
 
 ## Checklist
 
