@@ -103,3 +103,21 @@ the game data beyond file names and counts.
   sent "Player (RADIO): Cover Me!", slot10 closed it. Picking an item still
   needs number keys (an iPad keyboard works through SDL); a phone has none
   on the overlay: part of CS-10.
+- CS-10 (partly done, a46752b, needs a phone): in CS the overlay had no way
+  to buy or see the scores, and SAVE/LOAD did nothing (a listen server can't
+  save). The owner approved BUY and SCORES in SAVE and LOAD's spots, only
+  when the game folder is cstrike (IOS_GameIsCS): BUY taps `buy`, SCORES
+  holds +showscores. They keep SAVE/LOAD's moves, size and opacity, and have
+  no hold actions. ios_touch_glue.c also drops any quick or menu save/load
+  action in CS. The C glue compiles against the engine's headers on Linux;
+  ios_touch.m is unchecked (no macOS here). Check on a phone: the labels
+  read BUY/SCORES in CS and SAVE/LOAD in HL after switching games; BUY opens
+  the buy window; SCORES shows while held and goes on release, also when
+  the finger slides off; holding either does nothing more.
+  Not approved yet: radio, drop, nightvision, menu numbers. The smallest
+  version I'd suggest: a row of number buttons (1-9, 0) along the left edge,
+  shown only while the HUD's text menu is open (radio, server votes), each
+  sending slotN. The client would need to say when its text menu is open
+  (cs16-client's CHudMenu::m_fMenuDisplayed, through a cvar or a patched
+  call). RADIO itself could then be a single button that sends radio1, with
+  the radio2 and radio3 choices reached through the menu's items.
