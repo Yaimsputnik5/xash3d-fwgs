@@ -6,7 +6,7 @@ index 2cd7030..bdab408 100644
  	vol = bound( 0, fvol * 255, 255 );
  	if( pitch <= 1 ) pitch = PITCH_NORM; // Invasion issues
  
-+	if( getenv( "XASH_RIG_SNDLOG" ) && !( flags & SND_STOP ))
++	if( getenv( "XASH_RIG_SNDLOG" ) && !( flags & ( SND_STOP|SND_CHANGE_VOL|SND_CHANGE_PITCH )))
 +		Con_Printf( "RIGSND %d %d %s\n", ent, chan, sfx->name );
 +
  	if( flags & ( SND_STOP|SND_CHANGE_VOL|SND_CHANGE_PITCH ))
@@ -16,7 +16,7 @@ index 2cd7030..bdab408 100644
  	vol = bound( 0, fvol * 255, 255 );
  	if( pitch <= 1 ) pitch = PITCH_NORM; // Invasion issues
  
-+	if( getenv( "XASH_RIG_SNDLOG" ) && !( flags & SND_STOP ))
++	if( getenv( "XASH_RIG_SNDLOG" ) && !( flags & ( SND_STOP|SND_CHANGE_VOL|SND_CHANGE_PITCH )))
 +		Con_Printf( "RIGSND %d amb %s\n", ent, sfx->name );
 +
  	if( flags & (SND_STOP|SND_CHANGE_VOL|SND_CHANGE_PITCH))
