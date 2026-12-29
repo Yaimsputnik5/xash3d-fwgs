@@ -29,6 +29,7 @@ GNU General Public License for more details.
 #include <SDL.h>
 #include <SDL_syswm.h>
 #include <os/lock.h>
+#include <mach/mach.h>
 #include <math.h>
 #include <string.h>
 #include "ios_touch.h"
@@ -1813,8 +1814,14 @@ static CGFloat ButtonAlpha( int i, int on )
 
 // ---------------------------------------------------------------- weapon wheel
 
+// the HUD's colour: Half-Life's orange, or the game's own once its HUD has
+// drawn with it (IOS_HudColor)
 static UIColor *HudOrange( CGFloat a )
 {
+	int rgb[3];
+
+	if( IOS_HudColor( rgb ))
+		return [UIColor colorWithRed:rgb[0] / 255.0 green:rgb[1] / 255.0 blue:rgb[2] / 255.0 alpha:a];
 	return [UIColor colorWithRed:1.0 green:160.0 / 255.0 blue:0.0 alpha:a];
 }
 
@@ -1840,7 +1847,8 @@ static UIColor *HudOrange( CGFloat a )
 
 		if( cg )
 		{
-			img = [UIImage imageWithCGImage:cg];
+			// its shape, drawn in the HUD's colour (tintColor)
+			img = [[UIImage imageWithCGImage:cg] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
 			CGImageRelease( cg );
 		}
 		CGDataProviderRelease( prov );
@@ -2044,6 +2052,7 @@ static UIBezierPath *SectorPath( CGPoint c, CGFloat r0, CGFloat r1, CGFloat a0, 
 		{
 			UIImageView *iv = [[[UIImageView alloc] initWithImage:icon] autorelease];
 			iv.contentMode = UIViewContentModeScaleAspectFit;
+			iv.tintColor = HudOrange( 1.0 );
 			iv.frame = CGRectMake( 0, 0, cw, ch );
 			iv.layer.shadowColor = HudOrange( 1.0 ).CGColor;
 			iv.layer.shadowRadius = 4;
@@ -2094,6 +2103,7 @@ static UIBezierPath *SectorPath( CGPoint c, CGFloat r0, CGFloat r1, CGFloat a0, 
 	wheel_big = [[[UIImageView alloc] initWithFrame:CGRectMake( 0, 0, wheel_r0 * 1.6, wheel_r0 * 0.55 )] autorelease];
 	wheel_big.center = CGPointMake( wheel_center.x, wheel_center.y - wheel_r0 * 0.22 );
 	wheel_big.contentMode = UIViewContentModeScaleAspectFit;
+	wheel_big.tintColor = HudOrange( 1.0 );
 	wheel_big.layer.shadowColor = HudOrange( 1.0 ).CGColor;
 	wheel_big.layer.shadowRadius = 8;
 	wheel_big.layer.shadowOpacity = 0.7;
@@ -3264,6 +3274,12 @@ static int CheatOn( int i )
 	[self letGoExcept:NULL]; // (closes the tray too)
 	[self makeLevelPanel];
 
+	// the HUD's colour as it is now (it may have become known since the list was made)
+	level_panel.layer.borderColor = HudOrange( 0.55 ).CGColor;
+	level_title.textColor = HudOrange( 1.0 );
+	level_close.tintColor = HudOrange( 1.0 );
+	level_table.separatorColor = HudOrange( 0.18 );
+
 	levels_open = 1;
 	level_rows = count;
 	level_now = IOS_LevelCurrent( );
@@ -3327,10 +3343,11 @@ static NSString *LevelString( const char *s )
 		cell.backgroundColor = [UIColor clearColor];
 		cell.detailTextLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
 		cell.detailTextLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.5];
-		cell.tintColor = HudOrange( 1.0 );
-		sel.backgroundColor = HudOrange( 0.3 );
 		cell.selectedBackgroundView = sel;
 	}
+	// (in the HUD's colour as it is now)
+	cell.tintColor = HudOrange( 1.0 );
+	cell.selectedBackgroundView.backgroundColor = HudOrange( 0.3 );
 
 	if( row < 0 || row >= level_rows )
 	{
@@ -3454,7 +3471,8 @@ static UIImage *TemplateImage( const unsigned char *rgba, int w, int h )
 
 - (void)updateFlashlight
 {
-	int on = 0, bat = 100;
+	static int shown_hud = -2;
+	int on = 0, bat = 100, rgb[3], hud;
 	UIColor *color;
 
 	[self setupFlashlight];
@@ -3462,11 +3480,15 @@ static UIImage *TemplateImage( const unsigned char *rgba, int w, int h )
 		return;
 
 	IOS_FlashlightState( &on, &bat );
-	if( on == flash_shown_on && bat == flash_shown_bat )
+	// (and the game's HUD colour, once it's known)
+	hud = IOS_HudColor( rgb ) ? ( rgb[0] << 16 | rgb[1] << 8 | rgb[2] ) : -1;
+	if( on == flash_shown_on && bat == flash_shown_bat && hud == shown_hud )
 		return;
 
 	flash_shown_on = on;
 	flash_shown_bat = bat;
+	shown_hud = hud;
+	flash_group.layer.shadowColor = HudOrange( 1.0 ).CGColor;
 
 	// as on the HUD: red under 20%, the charge filling from the right
 	color = bat < 20 ? [UIColor colorWithRed:1.0 green:0.2 blue:0.15 alpha:1.0] : HudOrange( 1.0 );
@@ -3801,6 +3823,43 @@ static UIImage *TemplateImage( const unsigned char *rgba, int w, int h )
 		[self endTouch:t cancelled:1];
 }
 
+// An interruption (a call, the notification or control centre, the app
+// left): every finger let go, nothing held, the stick gone, so nothing
+// keeps firing or walking after it. Menus, the tray and the camera stay as
+// they are (a system question, such as Photos access, comes up this way
+// too). UIKit cancels the touches itself as well; this is in case it
+// doesn't. (Needs a phone to confirm.)
+- (void)appInterrupted:(NSNotification *)note
+{
+	for( int i = 0; i < IOSTOUCH_MAX_TOUCHES; i++ )
+	{
+		if( slots[i].touch )
+			[self endTouch:slots[i].touch cancelled:1];
+	}
+
+	held_cmds = 0;
+	look_yaw = look_pitch = 0;
+	[self endStick];
+}
+
+// iOS warned the app it's short of memory: a line in engine.log with how
+// much it uses (so a kill by iOS can be told from a crash), and the
+// wheel's icons let go (made again when next shown)
+- (void)memoryWarning:(NSNotification *)note
+{
+	task_vm_info_data_t vm;
+	mach_msg_type_number_t n = TASK_VM_INFO_COUNT;
+	char line[160];
+
+	if( task_info( mach_task_self( ), TASK_VM_INFO, (task_info_t)&vm, &n ) == KERN_SUCCESS )
+		snprintf( line, sizeof( line ), "iOS: memory warning: footprint %.1f MB, resident %.1f MB\n",
+			vm.phys_footprint / 1048576.0, vm.resident_size / 1048576.0 );
+	else
+		snprintf( line, sizeof( line ), "iOS: memory warning\n" );
+	Sys_PrintLog( line );
+	[icon_cache removeAllObjects];
+}
+
 - (void)releaseAll
 {
 	[self stopMoving]; // (its moves kept)
@@ -3852,9 +3911,19 @@ static UIImage *TemplateImage( const unsigned char *rgba, int w, int h )
 				Haptic( 1 );
 			}
 
-			toast.text = [NSString stringWithFormat:@"Chapter %d of %d: %s", level_index + 1, count, IOS_LevelTitle( level_index )];
-			toast.hidden = NO;
-			toast_until = now + IOSTOUCH_LEVEL_STEP;
+			{
+				NSString *text = [NSString stringWithFormat:@"Chapter %d of %d: %s", level_index + 1, count, IOS_LevelTitle( level_index )];
+
+				toast_until = now + IOSTOUCH_LEVEL_STEP;
+				// (sized to it when it changes: a long title isn't cut)
+				if( toast.hidden || toast.numberOfLines != 1 || ![toast.text isEqualToString:text] )
+				{
+					toast.numberOfLines = 1;
+					toast.text = text;
+					toast.hidden = NO;
+					[self placeToast];
+				}
+			}
 		}
 	}
 
@@ -4293,6 +4362,15 @@ void IOSTouch_Frame( void *window, int ingame, int console )
 
 			overlay = [[IOSTouchOverlay alloc] initWithFrame:host.bounds];
 			overlay.hidden = YES;
+
+			// (the overlay lives as long as the app: never removed)
+			{
+				NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
+
+				[nc addObserver:overlay selector:@selector( appInterrupted: ) name:UIApplicationWillResignActiveNotification object:nil];
+				[nc addObserver:overlay selector:@selector( appInterrupted: ) name:UIApplicationDidEnterBackgroundNotification object:nil];
+				[nc addObserver:overlay selector:@selector( memoryWarning: ) name:UIApplicationDidReceiveMemoryWarningNotification object:nil];
+			}
 		}
 
 		// SDL may make its view again

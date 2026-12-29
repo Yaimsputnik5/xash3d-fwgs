@@ -172,8 +172,10 @@ release, the source lists the `ios-latest` build 85 by hand; that entry stops ma
 once `ios-latest` is rebuilt, and the first release run drops it.
 
 The iOS code is in `engine/platform/ios` (launcher, touch overlay, cheats, photo mode).
-The engine hooks are small and marked `#if XASH_IOS`, in `engine/client/input/input.c`,
-`engine/client/cl_view.c` and `engine/client/client.h`.
+The engine hooks are small and marked `#if XASH_IOS` (some of those blocks are
+upstream's own); `grep -rln XASH_IOS engine` lists the files: in the client among
+others `cl_main.c`, `cl_view.c`, `cl_parse.c`, `console.c`, `dll_int/cl_game.c` and
+`input/input.c`, in the common code `host.c`, `launcher.c`, `cvar.c` and `system.c`.
 
 ## Ideas, not implemented
 

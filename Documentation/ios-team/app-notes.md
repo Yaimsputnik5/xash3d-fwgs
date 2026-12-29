@@ -81,3 +81,37 @@ I. ios-port.md: "The engine hooks are small ... in input.c, cl_view.c and
 - OPACITY: every ROW_MAIN button (λ, LIGHT's picture and CAMERA's inside
   their views), the stick, the knob, the run marker and its line. Not the
   toast or the FPS readout (text, on purpose by the comments).
+
+## Second round (the lead's answers)
+
+- A: comment at IOS_HoldGame (ios_photo.c): one flag, each opener closes
+  the others first.
+- D: ios_touch.m memoryWarning: (UIApplicationDidReceiveMemoryWarning-
+  Notification): an engine.log line "iOS: memory warning: footprint X MB,
+  resident Y MB" (task_info TASK_VM_INFO; the footprint is what iOS kills
+  by), and the wheel's icon cache emptied (icons on screen are kept by
+  their views; made again at the next open). Needs a phone.
+- E: ios_touch.m appInterrupted: (WillResignActive and DidEnterBackground):
+  every touch ended as cancelled (the wheel a thumb slid open closes, a
+  burst stops, a hold's count stops), held_cmds 0, the look dropped, the
+  stick gone. Menus, the tray and the camera are left as they are (a system
+  question such as Photos access comes this way too). Needs a phone.
+- G: checked hlsdk-portable's opfor client (cl_dll/hud.h): RGB_YELLOWISH is
+  0,160,0 there, so its HUD is green; flashlight.cpp draws the flashlight
+  with it, scaled by 225 (on) or MIN_ALPHA 100 (off), red under 20%.
+  ios_weapons.c now takes the colour from that draw (clgame.ds.spriteColor
+  in IOS_HudHidesSprite, the scale undone), IOS_HudColor() gives it;
+  HudOrange() uses it once known (orange till then: before the suit). The
+  wheel's icons became template images tinted with it; LIGHT and LEVEL's
+  list pick up a colour learned later. Blue Shift gets whatever its client
+  uses. Syntax-checked with gcc (ios_weapons.c, ios_photo.c); the .m
+  isn't compiled here.
+- H: LEVEL held: the counting toast is re-placed (sized) when its text
+  changes, one line.
+- I: ios-port.md's hook list updated.
+- ios_weapons.c after loads, by reading: ResetHUD clears the ammo counts;
+  CurWeapon after it sets the weapon in hand. current_id isn't reset on
+  ResetHUD: a save loaded with no weapon out would keep the old one as
+  "current" (only shown if still owned). Left alone: HL resends CurWeapon
+  after ResetHUD whenever a weapon is out, and resetting it risks NEXT WPN
+  starting from the first weapon if a game doesn't. Low.

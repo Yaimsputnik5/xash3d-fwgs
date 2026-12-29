@@ -147,6 +147,8 @@ enum { IOSTOUCH_FLASH_EMPTY, IOSTOUCH_FLASH_FULL, IOSTOUCH_FLASH_BEAM, IOSTOUCH_
 const unsigned char *IOS_FlashlightIcon( int part, int *w, int *h );
 void IOS_FlashlightState( int *on, int *battery );
 int IOS_HudHidesSprite( const char *sprite, int left, int top, int right, int bottom );
+// the game's HUD colour, once the HUD has drawn with it (0: not yet, use orange)
+int IOS_HudColor( int rgb[3] );
 
 // whether the touch controls are up (ios_touch.m)
 int IOS_TouchShown( void );
