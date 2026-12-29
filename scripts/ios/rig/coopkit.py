@@ -149,6 +149,84 @@ void CoopGiveKit( CBasePlayer *pl )
 		g_CoopKit[idx].map[0] = 0; // used
 }
 
+// co-op: nothing there to hurt, carry off or drown a player put at vecSpot
+BOOL CoopSpotSafe( const Vector &vecSpot )
+{
+	static const char *s_szAvoid[] = { "trigger_hurt", "trigger_changelevel", "trigger_teleport" };
+	int c = UTIL_PointContents( vecSpot - Vector( 0, 0, 34 ));
+
+	if( c == CONTENTS_WATER || c == CONTENTS_SLIME || c == CONTENTS_LAVA || c == CONTENTS_SOLID )
+		return FALSE;
+
+	for( int i = 0; i < (int)ARRAYSIZE( s_szAvoid ); i++ )
+	{
+		for( edict_t *pent = FIND_ENTITY_BY_CLASSNAME( NULL, s_szAvoid[i] ); !FNullEnt( pent ); pent = FIND_ENTITY_BY_CLASSNAME( pent, s_szAvoid[i] ))
+		{
+			if( pent->v.solid == SOLID_NOT )
+				continue; // switched off
+			if( vecSpot.x + 16 > pent->v.absmin.x && vecSpot.x - 16 < pent->v.absmax.x
+			 && vecSpot.y + 16 > pent->v.absmin.y && vecSpot.y - 16 < pent->v.absmax.y
+			 && vecSpot.z + 36 > pent->v.absmin.z && vecSpot.z - 36 < pent->v.absmax.z )
+				return FALSE;
+		}
+	}
+	return TRUE;
+}
+
+// co-op: a free, safe spot to stand at or around vecCenter, dropped onto the
+// floor up to flDrop below
+BOOL CoopFreeSpotAt( const Vector &vecCenter, CBaseEntity *pIgnore, float flDrop, Vector &vecOut )
+{
+	static const float flDist[] = { 0.0f, 36.0f, 64.0f, 96.0f, 128.0f, 192.0f };
+	TraceResult tr;
+
+	for( int j = 7; j < 48; j++ )
+	{
+		float flAngle = ( j % 8 ) * 45.0f;
+		Vector vecSpot = vecCenter + Vector( cos( flAngle * M_PI / 180.0f ), sin( flAngle * M_PI / 180.0f ), 0 ) * flDist[j / 8];
+
+		UTIL_TraceHull( vecSpot, vecSpot, dont_ignore_monsters, human_hull, pIgnore->edict(), &tr );
+		if( tr.fStartSolid || tr.fAllSolid )
+			continue;
+		UTIL_TraceHull( vecSpot, vecSpot - Vector( 0, 0, flDrop ), dont_ignore_monsters, human_hull, pIgnore->edict(), &tr );
+		if( tr.fStartSolid || tr.flFraction >= 1.0f )
+			continue; // no floor
+		vecSpot = tr.vecEndPos;
+		if( !CoopSpotSafe( vecSpot ))
+			continue;
+		vecOut = vecSpot;
+		return TRUE;
+	}
+	return FALSE;
+}
+
+// the landmark of the level change that brought everyone here
+static char g_szCoopLandmark[32];
+
+void CoopSetLandmark( const char *landmark )
+{
+	strncpy( g_szCoopLandmark, landmark ? landmark : "", sizeof( g_szCoopLandmark ) - 1 );
+}
+
+// a map with no start spot, entered only by a transition in single player
+// (c1a4e): by the landmark that brought them, or any
+static BOOL CoopSpotByLandmark( CBasePlayer *pl, Vector &vecOut )
+{
+	edict_t *pent = NULL;
+
+	if( g_szCoopLandmark[0] )
+	{
+		for( pent = FIND_ENTITY_BY_TARGETNAME( NULL, g_szCoopLandmark ); !FNullEnt( pent ); pent = FIND_ENTITY_BY_TARGETNAME( pent, g_szCoopLandmark ))
+			if( FClassnameIs( pent, "info_landmark" ))
+				break;
+	}
+	if( FNullEnt( pent ))
+		pent = FIND_ENTITY_BY_CLASSNAME( NULL, "info_landmark" );
+	if( FNullEnt( pent ))
+		return FALSE;
+	return CoopFreeSpotAt( pent->v.origin, pl, 1024.0f, vecOut );
+}
+
 // a free spot next to pMate for pPlayer, in line of sight of where pMate stands
 BOOL CoopSpotNear( CBaseEntity *pMate, CBaseEntity *pPlayer, Vector &vecOut )
 {
@@ -174,6 +252,11 @@ BOOL CoopSpotNear( CBaseEntity *pMate, CBaseEntity *pPlayer, Vector &vecOut )
 
 		UTIL_TraceHull( vecSpot, vecSpot, dont_ignore_monsters, human_hull, pPlayer->edict(), &tr );
 		if( tr.fStartSolid || tr.fAllSolid )
+			continue;
+
+		// a floor under it, and nothing there to hurt them
+		UTIL_TraceHull( vecSpot, vecSpot - Vector( 0, 0, 72 ), dont_ignore_monsters, human_hull, pPlayer->edict(), &tr );
+		if( tr.flFraction >= 1.0f || !CoopSpotSafe( vecSpot ))
 			continue;
 
 		vecOut = vecSpot;
@@ -208,6 +291,26 @@ s = s[:a] + '''			Vector vecSpot;
 				return pentSpawnSpot;
 			}
 ''' + s[b:]
+old = '''	}
+
+	return pentSpawnSpot;
+}'''
+if s.count(old) != 1:
+	sys.exit("coopkit: GetPlayerSpawnSpot's end not found")
+s = s.replace(old, '''	}
+
+	// co-op, a map with no start spot (EntSelectSpawnPoint gave the world)
+	// and no teammate up yet
+	if( UTIL_IsCoop() && pentSpawnSpot == INDEXENT( 0 ))
+	{
+		Vector vecSpot;
+
+		if( CoopSpotByLandmark( pPlayer, vecSpot ))
+			pPlayer->pev->origin = vecSpot;
+	}
+
+	return pentSpawnSpot;
+}''')
 open(p, 'w').write(s)
 
 sub('dlls/gamerules.h', 'extern DLL_GLOBAL CGameRules *g_pGameRules;', '''extern DLL_GLOBAL CGameRules *g_pGameRules;
@@ -216,7 +319,10 @@ sub('dlls/gamerules.h', 'extern DLL_GLOBAL CGameRules *g_pGameRules;', '''extern
 void CoopSaveKit( CBasePlayer *pl, const char *map, BOOL keepHealth );
 void CoopForgetKit( int idx );
 void CoopGiveKit( CBasePlayer *pl );
-BOOL CoopSpotNear( CBaseEntity *pMate, CBaseEntity *pPlayer, Vector &vecOut );''')
+BOOL CoopSpotNear( CBaseEntity *pMate, CBaseEntity *pPlayer, Vector &vecOut );
+BOOL CoopSpotSafe( const Vector &vecSpot );
+BOOL CoopFreeSpotAt( const Vector &vecCenter, CBaseEntity *pIgnore, float flDrop, Vector &vecOut );
+void CoopSetLandmark( const char *landmark );''')
 
 # 2. death: keep the kit; spawn: give it back; leaving: forget it
 sub('dlls/singleplay_gamerules.cpp', '''void CHalfLifeRules::PlayerKilled( CBasePlayer *pVictim, entvars_t *pKiller, entvars_t *pInflictor )
@@ -243,6 +349,7 @@ sub('dlls/triggers.cpp', '''	SET_VIEW(pPlayer->edict(), pPlayer->edict());
 	//ALERT( at_console, "Level touches %d levels\\n", ChangeList( levels, 16 ) );''', '''	SET_VIEW(pPlayer->edict(), pPlayer->edict());
 	if( UTIL_IsCoop() )
 	{
+		CoopSetLandmark( st_szNextSpot );
 		for( int i = 1; i <= gpGlobals->maxClients; i++ )
 		{
 			CBasePlayer *pClient = (CBasePlayer *)UTIL_PlayerByIndex( i );
@@ -260,24 +367,7 @@ sub('dlls/player.cpp', '''void CBasePlayer::PreThink( void )
 {''', '''// co-op: a free spot near where pl stands, with a floor under it
 static BOOL CoopFreeSpot( CBasePlayer *pl, Vector &vecOut )
 {
-	static const float flDist[] = { 36.0f, 64.0f, 96.0f, 128.0f, 192.0f };
-	TraceResult tr;
-
-	for( int j = 0; j < 40; j++ )
-	{
-		float flAngle = pl->pev->angles.y + 180.0f + ( j % 8 ) * 45.0f;
-		Vector vecSpot = pl->pev->origin + Vector( cos( flAngle * M_PI / 180.0f ), sin( flAngle * M_PI / 180.0f ), 0 ) * flDist[j / 8];
-
-		UTIL_TraceHull( vecSpot, vecSpot, dont_ignore_monsters, human_hull, pl->edict(), &tr );
-		if( tr.fStartSolid || tr.fAllSolid )
-			continue;
-		UTIL_TraceHull( vecSpot, vecSpot - Vector( 0, 0, 72 ), dont_ignore_monsters, human_hull, pl->edict(), &tr );
-		if( tr.flFraction >= 1.0f )
-			continue; // no floor
-		vecOut = vecSpot;
-		return TRUE;
-	}
-	return FALSE;
+	return CoopFreeSpotAt( pl->pev->origin, pl, 72.0f, vecOut );
 }
 
 // co-op: a player stuck for a second, inside another player or the map,
