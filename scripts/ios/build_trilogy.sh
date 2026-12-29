@@ -32,7 +32,7 @@ IPA_NAME=${IPA_NAME:-Xash3D-iOS-unsigned.ipa}
 . scripts/ios/patch_mainui.sh
 patch_menu_buttons 3rdparty/mainui
 patch_menu_text 3rdparty/mainui
-# the cheat's ammo, in each game's code
+# the cheat's ammo and the voice icons' leak fix, in each game's code
 . scripts/ios/patch_hlsdk.sh
 
 mkdir -p build
@@ -66,6 +66,7 @@ build_hlsdk() {
 	git clone --recursive --depth 1 -b "$branch" "$repo" "$src" || return 1
 	git -C "$src" log -1 --format='hlsdk %h %s'
 	patch_hlsdk_ammo "$src" || return 1
+	patch_hlsdk_voice "$src" || return 1
 
 	# Release builds of hlsdk are broken on iOS upstream, so build Debug,
 	# like scripts/gha/build_ios.sh does. Asserts are off: iOS keeps a game
