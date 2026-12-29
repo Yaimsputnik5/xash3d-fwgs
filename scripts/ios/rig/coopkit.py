@@ -159,11 +159,13 @@ BOOL CoopSpotNear( CBaseEntity *pMate, CBaseEntity *pPlayer, Vector &vecOut )
 	pPlayer->pev->solid = SOLID_NOT;
 	UTIL_SetOrigin( pPlayer->pev, pPlayer->pev->origin );
 
-	// 64 units away, or just clear of them (36) where that is too far
-	for( int j = 0; j < 16 && !found; j++ )
+	// 64 units away; just clear of them (36), or further out, where crowded
+	static const float flDist[] = { 64.0f, 36.0f, 96.0f, 128.0f };
+
+	for( int j = 0; j < 32 && !found; j++ )
 	{
 		float flAngle = pMate->pev->angles.y + 180.0f + ( j % 8 ) * 45.0f;
-		Vector vecSpot = pMate->pev->origin + Vector( cos( flAngle * M_PI / 180.0f ), sin( flAngle * M_PI / 180.0f ), 0 ) * ( j < 8 ? 64.0f : 36.0f );
+		Vector vecSpot = pMate->pev->origin + Vector( cos( flAngle * M_PI / 180.0f ), sin( flAngle * M_PI / 180.0f ), 0 ) * flDist[j / 8];
 		TraceResult tr;
 
 		UTIL_TraceHull( pMate->pev->origin, vecSpot, dont_ignore_monsters, human_hull, pMate->edict(), &tr );
@@ -251,34 +253,83 @@ sub('dlls/triggers.cpp', '''	SET_VIEW(pPlayer->edict(), pPlayer->edict());
 	}
 	//ALERT( at_console, "Level touches %d levels\\n", ChangeList( levels, 16 ) );''')
 
-# 4. two players inside each other (both teleported to one spot, a fallback
-# spawn spot): the later one steps aside
+# 4. stuck: two players inside each other (both teleported to one spot, a
+# spawn spot both used) or a player inside the map (a map's start spot meant
+# only for loading it from the console, as c1a2d's inside a crate): step aside
 sub('dlls/player.cpp', '''void CBasePlayer::PreThink( void )
-{''', '''// co-op: a player standing inside another (a teleport or a spawn spot both
-// used) steps aside, as neither could move otherwise
+{''', '''// co-op: a free spot near where pl stands, with a floor under it
+static BOOL CoopFreeSpot( CBasePlayer *pl, Vector &vecOut )
+{
+	static const float flDist[] = { 36.0f, 64.0f, 96.0f, 128.0f, 192.0f };
+	TraceResult tr;
+
+	for( int j = 0; j < 40; j++ )
+	{
+		float flAngle = pl->pev->angles.y + 180.0f + ( j % 8 ) * 45.0f;
+		Vector vecSpot = pl->pev->origin + Vector( cos( flAngle * M_PI / 180.0f ), sin( flAngle * M_PI / 180.0f ), 0 ) * flDist[j / 8];
+
+		UTIL_TraceHull( vecSpot, vecSpot, dont_ignore_monsters, human_hull, pl->edict(), &tr );
+		if( tr.fStartSolid || tr.fAllSolid )
+			continue;
+		UTIL_TraceHull( vecSpot, vecSpot - Vector( 0, 0, 72 ), dont_ignore_monsters, human_hull, pl->edict(), &tr );
+		if( tr.flFraction >= 1.0f )
+			continue; // no floor
+		vecOut = vecSpot;
+		return TRUE;
+	}
+	return FALSE;
+}
+
+// co-op: a player stuck for a second, inside another player or the map,
+// steps aside, as they could not move otherwise
 static void CoopUnstick( CBasePlayer *pl )
 {
-	static float s_flNext[33];
+	static float s_flNext[33], s_flStuck[33];
 	int idx = pl->entindex();
 	TraceResult tr;
 	Vector vecSpot;
 
-	if( !UTIL_IsCoop() || idx < 1 || idx > 32 || !pl->IsAlive() || pl->pev->solid == SOLID_NOT )
+	if( !UTIL_IsCoop() || idx < 1 || idx > 32 || !pl->IsAlive() || pl->pev->solid == SOLID_NOT || pl->pev->movetype == MOVETYPE_NOCLIP )
 		return;
 	if( s_flNext[idx] > gpGlobals->time + 1.0f )
-		s_flNext[idx] = 0; // a new map
+		s_flNext[idx] = s_flStuck[idx] = 0; // a new map
 	if( s_flNext[idx] > gpGlobals->time )
 		return;
 	s_flNext[idx] = gpGlobals->time + 0.25f;
 
 	UTIL_TraceHull( pl->pev->origin, pl->pev->origin, dont_ignore_monsters,
 		FBitSet( pl->pev->flags, FL_DUCKING ) ? head_hull : human_hull, pl->edict(), &tr );
-	if( !tr.fStartSolid || FNullEnt( tr.pHit ) || !FBitSet( tr.pHit->v.flags, FL_CLIENT ) || ENTINDEX( tr.pHit ) > idx )
-		return;
-
-	if( CoopSpotNear( CBaseEntity::Instance( tr.pHit ), pl, vecSpot ))
+	if( !tr.fStartSolid )
 	{
-		ALERT( at_console, "co-op: %s was inside %s, moved\\n", STRING( pl->pev->netname ), STRING( tr.pHit->v.netname ));
+		s_flStuck[idx] = 0;
+		return;
+	}
+
+	// inside another player: the later one moves, at once
+	if( !FNullEnt( tr.pHit ) && FBitSet( tr.pHit->v.flags, FL_CLIENT ))
+	{
+		if( ENTINDEX( tr.pHit ) > idx )
+			return;
+		if( CoopSpotNear( CBaseEntity::Instance( tr.pHit ), pl, vecSpot ) || CoopFreeSpot( pl, vecSpot ))
+		{
+			ALERT( at_console, "co-op: %s was inside %s, moved\\n", STRING( pl->pev->netname ), STRING( tr.pHit->v.netname ));
+			UTIL_SetOrigin( pl->pev, vecSpot );
+		}
+		return;
+	}
+
+	// inside the map or a brush entity: after a second of it
+	if( !s_flStuck[idx] )
+	{
+		s_flStuck[idx] = gpGlobals->time;
+		return;
+	}
+	if( gpGlobals->time - s_flStuck[idx] < 1.0f )
+		return;
+	s_flStuck[idx] = 0;
+	if( CoopFreeSpot( pl, vecSpot ))
+	{
+		ALERT( at_console, "co-op: %s was stuck in %s, moved\\n", STRING( pl->pev->netname ), FNullEnt( tr.pHit ) ? "the map" : STRING( tr.pHit->v.classname ));
 		UTIL_SetOrigin( pl->pev, vecSpot );
 	}
 }
