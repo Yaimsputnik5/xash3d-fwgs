@@ -70,7 +70,9 @@ for entry in ios-ag:ag ios-coop:valve:hlcoop; do
 	# normal damage path, so kill-driven rules (Gun Game, LMS, co-op
 	# respawns) can be checked without bots
 	perl -0pi -e 's/(void ClientCommand\( edict_t \*pEntity \)\r?\n\{.*?\tentvars_t \*pev = &pEntity->v;\r?\n)/$1\n\tif( FStrEq( pcmd, "rig_frag" ))\n\t{\n\t\tCBaseEntity *pVictim = UTIL_PlayerByIndex( atoi( CMD_ARGV( 1 )));\n\t\tALERT( at_console, "rig_frag %s: %s\\n", CMD_ARGV( 1 ), pVictim ? ( pVictim->IsAlive( ) ? "killed" : "not alive" ) : "no such player" );\n\t\tif( pVictim && pVictim->IsAlive( ))\n\t\t\tpVictim->TakeDamage( pev, CMD_ARGC( ) > 2 ? VARS( INDEXENT( 0 )) : pev, 10000, DMG_BULLET | DMG_NEVERGIB );\n\t\treturn;\n\t}\n/s' "$hs/dlls/client.cpp"
-	grep -q '"rig_frag"' "$hs/dlls/client.cpp" || { echo "rig_frag hook didn't apply to $hs"; exit 1; }
+	# "rig_inv N": player N's health, armour, frags, gravity and weapons
+	perl -0pi -e 's/(\tif\( FStrEq\( pcmd, "rig_frag" \)\)\r?\n)/\tif( FStrEq( pcmd, "rig_inv" ))\n\t{\n\t\tCBasePlayer *pl = (CBasePlayer *)UTIL_PlayerByIndex( atoi( CMD_ARGV( 1 )));\n\t\tif( !pl ) return;\n\t\tALERT( at_console, "rig_inv %s: alive %d health %d armor %d frags %d deaths %d gravity %g:", CMD_ARGV( 1 ), pl->IsAlive( ), (int)pl->pev->health, (int)pl->pev->armorvalue, (int)pl->pev->frags, pl->m_iDeaths, CVAR_GET_FLOAT( "sv_gravity" ));\n\t\tfor( int i = 0; i < MAX_ITEM_TYPES; i++ )\n\t\t\tfor( CBasePlayerItem *it = pl->m_rgpPlayerItems[i]; it; it = it->m_pNext )\n\t\t\t\tALERT( at_console, " %s(%d)", STRING( it->pev->classname ), it->PrimaryAmmoIndex( ) >= 0 ? pl->m_rgAmmo[it->PrimaryAmmoIndex( )] : -1 );\n\t\tALERT( at_console, "\\n" );\n\t\treturn;\n\t}\n$1/' "$hs/dlls/client.cpp"
+	grep -q '"rig_frag"' "$hs/dlls/client.cpp" && grep -q '"rig_inv"' "$hs/dlls/client.cpp" || { echo "rig hooks didn't apply to $hs"; exit 1; }
 	extra=""; [ -n "$lib" ] && extra="-DSERVER_LIBRARY_NAME=$lib -DBUILD_CLIENT=OFF"
 	rm -rf "$hs/build" "$hs/stage"
 	( cmake -S "$hs" -B "$hs/build" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS_DEBUG="$CFL" -DCMAKE_CXX_FLAGS_DEBUG="$CFL" \
