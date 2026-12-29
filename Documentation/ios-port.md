@@ -172,8 +172,10 @@ release, the source lists the `ios-latest` build 85 by hand; that entry stops ma
 once `ios-latest` is rebuilt, and the first release run drops it.
 
 The iOS code is in `engine/platform/ios` (launcher, touch overlay, cheats, photo mode).
-The engine hooks are small and marked `#if XASH_IOS`, in `engine/client/input/input.c`,
-`engine/client/cl_view.c` and `engine/client/client.h`.
+The engine hooks are small and marked `#if XASH_IOS` (some of those blocks are
+upstream's own); `grep -rln XASH_IOS engine` lists the files: in the client among
+others `cl_main.c`, `cl_view.c`, `cl_parse.c`, `console.c`, `dll_int/cl_game.c` and
+`input/input.c`, in the common code `host.c`, `launcher.c`, `cvar.c` and `system.c`.
 
 ## Ideas, not implemented
 
@@ -182,15 +184,13 @@ game libraries (no gameplay changes needed). On hold until decided.
 
 - Long Jump Module: `give item_longjump`. Half-Life only; `impulse 101`
   doesn't include it.
-- Slow motion: `sys_timescale` (e.g. 0.3), a switch; pairs with the photo
-  mode.
-- Low gravity: `sv_gravity` (800 normally), a switch.
 - Spawn a soldier: `impulse 76`, a human grunt in front of the player.
 - Remove what's under the crosshair: `impulse 203`, a way out when stuck
   on something or a scripted scene breaks.
 
-Left out: infinite ammo (no built-in cheat; it would mean changing the
-game libraries) and the debugging impulses (AI, textures, node graph).
+Done since: slow motion and low gravity (the cheat menu), and endless ammo
+(`scripts/ios/patch_hlsdk.sh`). Left out: the debugging impulses (AI,
+textures, node graph).
 
 ## Multiplayer plan
 

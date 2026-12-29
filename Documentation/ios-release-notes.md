@@ -81,7 +81,7 @@ Exact positions shift a little to fit your screen; the buttons stay clear of the
 
 - **Slide** your thumb from NEXT WPN (about 10 points is enough) and the wheel opens at once: slide towards a weapon and lift to take it.
 - Or **hold** NEXT WPN for a third of a second: the wheel opens and stays open, and you tap a weapon.
-- Each slice is a weapon you have, with its HUD icon and its ammo, in the HUD's orange. The middle shows the one you're pointing at, its name and its ammo (in the clip | in reserve). Weapons with no ammo are faded.
+- Each slice is a weapon you have, with its HUD icon and its ammo, in the HUD's colour (orange; in Opposing Force, its green, as are LIGHT and the chapter list). The middle shows the one you're pointing at, its name and its ammo (in the clip | in reserve). Weapons with no ammo are faded.
 - The gap at the bottom of the wheel cancels. In single player the game holds still while the wheel is open. You feel a tick for each slice.
 
 #### SAVE and LOAD: tap for the menu, hold for a quick one
@@ -153,7 +153,7 @@ These have had the least testing of anything in the app.
 
 #### Small print
 
-- In single player the game holds still while the wheel, LEVEL or *Switch game* is open; a game with other players never holds still.
+- In single player the game holds still while the wheel, the cheat menu, LEVEL, MOVE & SIZE or *Switch game* is open; a game with other players never holds still.
 - The app keeps the screen on while you play.
 
 ### Known limitations
