@@ -30,3 +30,7 @@ but OUT, which stays outside the repository.
 
 `XASH_RIG_SNDLOG=1` (the rig's soundlog.patch) prints every sound started as
 `RIGSND <entity> <channel|amb> <name>`; sentences show as `!<index>`.
+- trigwalk.py W OUT MAP[,MAP...]: god+notarget, player put inside every trigger_once/multiple
+  in BSP order for DWELL (3) s; walk.tsv: sounds, sentences, suspicious console lines per trigger.
+- poolgrow.py W OUT N MAP...: loads the maps N rounds, `memlist` after each (pools.txt).
+  For leak stacks: XASH_RIG_KEEPLIBS=1 and ASAN_OPTIONS=...:fast_unwind_on_malloc=0.
