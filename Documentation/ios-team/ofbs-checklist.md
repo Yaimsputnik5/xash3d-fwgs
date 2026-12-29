@@ -98,7 +98,118 @@ impulse 101). Phone: not checked.
 - gonome/gonome_step1.wav (gonome.mdl events), ambience/wood2.wav: not in
   the data.
 
-## Per-map
+## Save and load (saveload.py), every map
+Per map: `map`, god, notarget, impulse 101, health 66; save + load; then
+savequick + loadquick; then load the previous map's save from here.
+Compared: player place, health, inventory weapons, entity count. All 80
+maps: same, except where time passes on a moving train (of1a5, ba_tram1,
+ba_tram2: the player rides on, expected) or entities change by a few
+(gibs, never saved by HL: of6a5 32 gibs -> 4, checked class by class).
+Every previous-map save loads. Riding the tram: save + load 40 s into
+ba_tram1, the ride resumes and still changes to ba_tram2 by itself (90 s
+vs 88 s without).
+- OF "gonomeguts": CGonomeGuts has no LINK_ENTITY_TO_CLASS, so a save
+  holding a Gonome guts projectile drops it on load ("No spawn function
+  for gonomeguts"). The Gonome's raw m_pGonomeGuts isn't saved (comes back
+  NULL), so nothing dangles. Upstream hlsdk, minor; not patched (a plain
+  link would leave a held guts sprite floating after a load).
 
-| game | map | load clean | exit works | save/load | notes |
-|------|-----|-----------|-----------|-----------|-------|
+## Scripted sequences seen working (Linux)
+- of0a0: osprey intro plays and changes to of1a1 by itself (157 s);
+  frames look right (red osprey interior, crash fade).
+- ba_tram1 -> ba_tram2 (88 s) -> ba_tram3 (145 s) by themselves.
+- OF allies: Use (as a player) then walk ~300-500 units off: of1a6 grunts
+  184 and 185 and the medic, of5a1 grunt 227 follow (down to ~131 units in
+  20 s). Others there and in of2a5 (engineer, medic) don't move at all:
+  held by the maps' scripts at that point, I think (not proven).
+- OF night vision (impulse 100) on/off: green amplified view. The HUD
+  numbers are not visible under it; whether PC draws them on top I can't
+  tell here (compare on a phone).
+- Not yet: Pit Worm (of4a4), Gene Worm fight (of6a5), BS Rosenberg
+  (ba_yard5a) and Xen teleports beyond the exit triggers.
+
+## Per-map (errors from the save/load run: a map's line also shows the
+previous map's sounds when its save is loaded there)
+
+| game | map | errors/warnings | exit | save+load / quick |
+|------|-----|-----------------|------|-------------------|
+| OF | ofboot0 | clean | -> ofboot1 by itself weapons 0->0 | same / same |
+| OF | ofboot1 | clean | -> ofboot2 by itself weapons 23->23 | same / same |
+| OF | ofboot2 | clean | -> ofboot3 by itself weapons 23->23 | same / same |
+| OF | ofboot3 | clean | -> ofboot4 by itself weapons 23->23 | same / same |
+| OF | ofboot4 | clean | (end of chain) | same / same |
+| OF | of0a0 | clean | -> of1a1 by itself weapons 0->0 | same / same |
+| OF | of1a1 | clean | -> of1a2 by itself weapons 23->23 | same / same |
+| OF | of1a2 | clean | -> of1a3 by itself weapons 23->23 | same / same |
+| OF | of1a3 | clean | -> of1a4 by itself weapons 23->23 | same / same |
+| OF | of1a4 | clean | -> of1a4b by itself weapons 23->23 | same / DIFF entities 234->230 |
+| OF | of1a4b | Error: Could not load sound sound/ambience/wood2.wav | -> of1a5 by itself weapons 23->23 | same / same |
+| OF | of1a5 | Error: Could not load sound sound/ambience/wood2.wav | -> of1a5b by itself weapons 23->0 | DIFF moved 739 / DIFF moved 722 |
+| OF | of1a5b | clean | -> of1a6 by itself weapons 23->23 | same / same |
+| OF | of1a6 | clean | -> of2a1 by itself weapons 23->23 | same / same |
+| OF | of2a1 | clean | -> of2a1b by itself weapons 23->23 | same / same |
+| OF | of2a1b | clean | -> of2a2 by itself weapons 23->23 | same / same |
+| OF | of2a2 | clean | -> of2a3 by itself weapons 23->23 | same / same |
+| OF | of2a3 | clean | -> of2a4 by itself weapons 23->23 | same / same |
+| OF | of2a4 | clean | -> of2a5 by itself weapons 23->23 | same / same |
+| OF | of2a5 | clean | -> of2a6 by itself weapons 23->23 | same / same |
+| OF | of2a6 | clean | -> of3a1 by itself weapons 23->23 | same / same |
+| OF | of3a1 | clean | -> of3a2 by itself weapons 23->23 | same / same |
+| OF | of3a1b | Error: Item item_battery fell out of level at -872.000000,1640.000000,1156.295044; Error: Item item_suit fell out of lev | -> of3a1: NO CHANGE | same / no player info |
+| OF | of3a2 | clean | -> of3a4 by itself weapons 23->23 | same / same |
+| OF | of3a4 | clean | -> of3a5 by itself weapons 23->23 | same / same |
+| OF | of3a5 | clean | -> of3a6 by itself weapons 23->23 | same / same |
+| OF | of3a6 | clean | -> of4a1 by itself weapons 23->23 | same / same |
+| OF | of4a1 | clean | -> of4a2 by itself weapons 23->23 | same / same |
+| OF | of4a2 | Error: Could not load sound sound/gonome/gonome_step1.wav; Error: Could not load sound sound/gonome/gonome_step2.wav; Er | -> of4a3 by itself weapons 23->23 | same / same |
+| OF | of4a3 | Error: Could not load sound sound/gonome/gonome_step1.wav; Error: Could not load sound sound/gonome/gonome_step2.wav; Er | -> of4a4 by itself weapons 23->23 | same / same |
+| OF | of4a4 | clean | -> of5a1 by itself weapons 23->23 | same / same |
+| OF | of4a5 | clean | -> of4a4 by itself weapons 23->23 | same / same |
+| OF | of5a1 | clean | -> of5a2 by itself weapons 23->23 | same / same |
+| OF | of5a2 | clean | -> of5a3 by itself weapons 23->23 | same / same |
+| OF | of5a3 | clean | -> of5a4 by itself weapons 23->23 | same / same |
+| OF | of5a4 | clean | -> of6a1 by itself weapons 23->23 | same / DIFF entities 397->422 |
+| OF | of6a1 | clean | -> of6a2 by itself weapons 23->23 | DIFF moved 351 / same |
+| OF | of6a2 | clean | -> of6a3 by itself weapons 23->23 | same / same |
+| OF | of6a3 | clean | -> of6a4 by itself weapons 23->23 | same / same |
+| OF | of6a4 | clean | -> of6a4b by itself weapons 23->23 | same / same |
+| OF | of6a4b | clean | -> of6a5 by itself weapons 23->23 | same / same |
+| OF | of6a5 | Error: Could not load sound sound/ambience/port_suckout1 | -> of7a0 by itself weapons 23->0 | DIFF entities 595->568 / same |
+| OF | of7a0 | Error: Could not load sound sound/ambience/port_suckout1 | (end of chain) | same / same |
+| BS | ba_hazard1 | clean | -> ba_hazard2 by itself weapons 0->0 | same / same |
+| BS | ba_hazard2 | clean | -> ba_hazard3 by itself weapons 14->14 | same / same |
+| BS | ba_hazard3 | clean | -> ba_hazard4 by itself weapons 14->14 | same / same |
+| BS | ba_hazard4 | clean | -> ba_hazard5 by itself weapons 14->14 | same / same |
+| BS | ba_hazard5 | clean | -> ba_hazard6 by itself weapons 0->0 | same / same |
+| BS | ba_hazard6 | clean | (end of chain) | same / same |
+| BS | ba_tram1 | Error: Could not load sound sound/ambience/videogame.wav | -> ba_tram2 by itself weapons 14->14 | DIFF moved 891 / DIFF moved 834 |
+| BS | ba_tram2 | Error: Could not load sound sound/ambience/videogame.wav | -> ba_tram3 by itself weapons 14->14 | DIFF moved 596 / DIFF moved 909, entities 213->209 |
+| BS | ba_tram3 | clean | -> ba_security1 by itself weapons 14->14 | same / same |
+| BS | ba_security1 | Error: Could not load sound sound/tram/tr_door.wav | -> ba_security2 by itself weapons 14->14 | same / same |
+| BS | ba_security2 | Error: Could not load sound sound/tram/tr_door.wav | -> ba_maint by itself weapons 14->14 | same / same |
+| BS | ba_maint | clean | -> ba_elevator by itself weapons 14->14 | same / same |
+| BS | ba_elevator | clean | -> ba_canal1 by itself weapons 14->14 | same / same |
+| BS | ba_canal1 | clean | -> ba_canal1b by itself weapons 0->0 | same / same |
+| BS | ba_canal1b | clean | -> ba_canal2 by itself weapons 14->14 | same / same |
+| BS | ba_canal2 | clean | -> ba_yard1 by itself weapons 14->14 | same / same |
+| BS | ba_canal3 | clean | -> ba_canal2 by itself weapons 14->14 | same / same |
+| BS | ba_yard1 | clean | -> ba_yard2 by itself weapons 14->14 | same / same |
+| BS | ba_yard2 | clean | -> ba_yard3a by itself weapons 14->14 | same / same |
+| BS | ba_yard3a | clean | -> ba_yard3b by itself weapons 14->14 | same / same |
+| BS | ba_yard3b | clean | -> ba_yard3 by itself weapons 14->14 | same / same |
+| BS | ba_yard3 | clean | -> ba_teleport1 by itself weapons 14->14 | same / same |
+| BS | ba_yard4 | clean | -> ba_yard3 by itself weapons 14->14 | same / same |
+| BS | ba_yard4a | clean | -> ba_yard5 by itself weapons 14->14 | same / same |
+| BS | ba_yard5 | clean | -> ba_yard5a by itself weapons 14->14 | same / same |
+| BS | ba_yard5a | clean | -> ba_yard4 by itself weapons 14->14 | same / same |
+| BS | ba_teleport1 | clean | -> ba_xen1 by itself weapons 14->14 | same / same |
+| BS | ba_xen1 | clean | -> ba_xen2 by itself weapons 14->14 | same / same |
+| BS | ba_xen2 | clean | -> ba_xen3 by itself weapons 14->14 | same / same |
+| BS | ba_xen3 | clean | -> ba_xen4 by itself weapons 14->14 | same / same |
+| BS | ba_xen4 | clean | -> ba_xen5 by itself weapons 14->14 | same / same |
+| BS | ba_xen5 | Error: Could not load sound sound/debris/debris1.wav | -> ba_xen6 by itself weapons 14->14 | same / same |
+| BS | ba_xen6 | Error: Could not load sound sound/debris/debris1.wav | -> ba_teleport2 by itself weapons 14->14 | same / same |
+| BS | ba_teleport2 | clean | -> ba_outro by itself weapons 0->0 | same / same |
+| BS | ba_power1 | clean | -> ba_teleport2 by itself weapons 14->14 | same / same |
+| BS | ba_power2 | clean | -> ba_power1 by itself weapons 14->14 | same / same |
+| BS | ba_outro | clean | (end of chain) | same / same |
