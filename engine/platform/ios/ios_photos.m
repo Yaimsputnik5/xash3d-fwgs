@@ -37,6 +37,19 @@ static dispatch_queue_t IOSPhotos_Queue( void )
 	return q;
 }
 
+// the decoded frames allowed to wait for PNG encoding at once (a burst)
+static dispatch_semaphore_t IOSPhotos_Slots( void )
+{
+	static dispatch_semaphore_t slots;
+	static dispatch_once_t once;
+
+	dispatch_once( &once, ^{
+		slots = dispatch_semaphore_create( 3 );
+	});
+
+	return slots;
+}
+
 // counts for the one line said once nothing more is being saved
 static int num_pending, batch, num_photos, num_files, num_failed, photos_off, batch_shot;
 
@@ -223,6 +236,12 @@ void IOSPhotos_SaveFile( const char *path, int kind, int burst )
 			name = [name stringByAppendingFormat:@" %02d", ++batch_shot];
 		name = [[NSString stringWithFormat:@"%@ %@.png", name, suffix] retain];
 
+		// a burst takes frames faster than PNG encodes them: each one waiting
+		// is a full-screen image (~15 MB on a large phone), and thirty of
+		// them would get the app killed for memory. At most a few wait; the
+		// next shot holds the game until one is encoded.
+		dispatch_semaphore_wait( IOSPhotos_Slots( ), DISPATCH_TIME_FOREVER );
+
 		dispatch_async( IOSPhotos_Queue( ), ^{
 			@autoreleasepool
 			{
@@ -231,6 +250,7 @@ void IOSPhotos_SaveFile( const char *path, int kind, int burst )
 				int allowed = 0;
 
 				CGImageRelease( img );
+				dispatch_semaphore_signal( IOSPhotos_Slots( ));
 
 				if( !png )
 				{

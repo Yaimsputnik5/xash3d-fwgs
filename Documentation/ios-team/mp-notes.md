@@ -75,6 +75,64 @@ phone's path). Nothing here was run on a phone.
   the host moves). Fixed in the same draft patch: a co-op player inside
   another steps to a free spot beside them (checked: "moved", 64 units
   apart, both move).
+- MP-13 Co-op, maps meant to be entered only by a transition. Same cause as
+  MP-11 (every map starts afresh). Found by walking every trigger_changelevel
+  with two players (two.py coopall); all fixed in the draft patch unless said:
+  - c1a2d's start spot is inside a crate: both players stuck for good. A
+    player stuck for a second in the map or a brush entity now steps to a
+    free spot with a floor (checked: "stuck in func_breakable, moved").
+  - c2a2a: player 2 was put 64 units from the host on the live rail
+    (trigger_hurt) and died. Spots in an active trigger_hurt /
+    trigger_changelevel / trigger_teleport, or in water/slime/lava, are no
+    longer used (checked: alive).
+  - c1a4e has no info_player_start (the only one of the 96 valve maps): both
+    fell through the void (z -36821 and falling). Now by the landmark that
+    led there (checked: in the map).
+  - c2a2c, c2a2f: the start spot is where the train is in single player;
+    without it the first player stood on the live rail and died. Now a safe
+    spot near it (c2a2f checked 100/100). c2a2c: still hurt by the train
+    itself (health 4 after ~20 s). NOT FIXED: "On A Rail" (c2a2*) and the
+    c0a0 tram ride need the train carried across the level change.
+    Fixing that means smooth transitions in co-op in the engine
+    (SV_QueueChangeLevel turns them off with more than one slot, and
+    SV_PutClientInServer restores only the first client of a saved level).
+    A design call for the lead.
+  - Tried and dropped: placing arriving players relative to the landmark, as
+    single player does. Players reconnect in any order, so they arrived
+    1000+ units apart, and arrival inside the next map's trigger back caused a
+    changelevel loop.
+- MP-14 Multiplayer Modes: "Last Man Standing" and "Capture the Flag" abort
+  every AG client. AG's HUD strcpy's the mode's name into 16 bytes
+  (AgHudSettings::MsgFunc_Settings, aghudsettings.cpp:126). Caught by the
+  plain build's _FORTIFY_SOURCE (__strcpy_chk), 2 of 2 runs; ASan misses it
+  (the overflow stays inside the object). Fixed: launcher_menu.m writes such
+  names as LMS / CTF; 3 of 3 clean. Patch for ios-ag (bounded copies):
+  patches/ios-ag-settings-overflow.patch, checked with a 27-character name.
+  On a phone: an abort if the iOS build has fortify on (Apple's headers do
+  when optimising, as far as I know; not checked on a phone).
+- MP-15 Engine/ref_gl: every map change leaked each decal's poly (Render
+  Zone): R_ClearDecals zeroed the pool without freeing them. 82 per c1a1
+  change, up to the whole pool (4096 bullet holes) after a fight. Fixed in
+  ref/gl/gl_decals.c; Render Zone flat over 16 loads (was +112.6 KB).
+  Note: the rig runs libref_gles3compat.so; swap both renderer libraries.
+- Memory (plain build, Linux): co-op 18 chapter maps x 3 laps, RSS 312.1 ->
+  315.4 -> 315.4 MB at lap ends; AG 12 modes x 3, RSS 291.7 flat, pools
+  86.10 / 86.15 / 86.20 (decal leak still in, MP-15); CS 8 maps x 3: see
+  checklist. FileSystem Pool +8.5 KB over 16 loads remains (not chased).
+- MP-16 ReGameDLL leaked ~15 KB every CS map change: each map's
+  CCSBotManager made a new BotPhraseManager and BotProfileManager (BotChatter
+  and BotProfile parsed again) and never freed the last; each hostage's
+  CLocalNav (3.2 KB) was never freed. ASan at exit: 382 KB over a 25-map lap
+  before; 3.9 KB, all one-time, over 6 maps after. Fixed: patch_cs_botmanagers
+  (made once and kept: freeing could leave bots' profile pointers dangling),
+  patch_cs_hostagenav (freed in OnFreeEntPrivateData). Checked: bots,
+  rounds, rescues on cs_italy, cs_office, cs_747, cs_havana, de_dust2,
+  de_aztec; no ASan errors.
+- Memory after MP-15 (decals), CS 8 maps x 3 laps (plain): pools 135.24 /
+  135.23 / 135.30 (were 135.29 / 135.41 / 135.59). RSS 524.7 / 531.3 / 533.5
+  MB at lap ends: +2.2 MB lap 2 -> 3 with the engine's pools flat. The game
+  DLL leaks of MP-16 were still in that run (~0.1 MB a lap); the rest is not
+  explained. Mesa / malloc on the rig? Not proven either way. Phone needed.
 - AG upstream (not ours, not fixed): s_Bans maps "weapon_shotgun" to
   ag_ban_357 (aggamerules.cpp:662) before its own entry.
 - AG ASan: new-delete-type-mismatch in CVoiceStatus::FreeBitmaps

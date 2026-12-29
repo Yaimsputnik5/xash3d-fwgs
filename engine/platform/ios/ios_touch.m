@@ -4578,7 +4578,8 @@ void IOSTouch_ToggleCheat( void )
 	if( !overlay )
 		return;
 
-	if( !cheat_on && !show_cheat )
+	// (in a network game the cheat is refused: λ isn't shown for it either)
+	if( !cheat_on && !show_cheat && IOS_CheatAllowed( ))
 	{
 		show_cheat = 1;
 		[[NSUserDefaults standardUserDefaults] setBool:YES forKey:KEY_SHOW_CHEAT];
