@@ -28,7 +28,8 @@ Lap 1, two rounds per map (round start/end, kills, objectives from the server lo
 | cs_747..de_vertigo, all 25 | lap 1: 20 ok, 4 slow (nav generation under ASan, not bugs), de_cbble map decal | ok | map data |
 | Training (tr_1..3) | not in the owner's data | NOT TESTED | |
 | buy menu, iOS menu patches | | NOT YET | phone for touch |
-| memory, 8 maps x 3 laps (plain) | rounds played each lap | RSS lap ends 526.9 / 532.0 / 535.2 MB, pools +0.12 / +0.18 MB per lap: bullet-hole decals (fixed, re-measuring) | MP-15 |
+| memory, 8 maps x 3 laps (plain) | rounds played each lap | before: RSS 526.9 / 532.0 / 535.2 MB, pools +0.12 / +0.18 MB a lap (decals); after MP-15: pools 135.24 / 135.23 / 135.30, RSS 524.7 / 531.3 / 533.5 | MP-15 |
+| ASan leaks per map change | 6 maps with bots, hostages | ~15 KB a change before; 3.9 KB one-time after | MP-16 |
 
 ## Multiplayer Modes (ag, -dll @ag, host + second client on the rig)
 

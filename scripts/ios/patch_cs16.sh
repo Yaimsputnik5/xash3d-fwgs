@@ -42,7 +42,29 @@ patch_cs_projmatrix() {
 	grep -q '^#define GL_PROJECTION_MATRIX 0x0BA7' "$f" || { echo "cs16-client: GL_PROJECTION_MATRIX patch didn't apply to $f"; return 1; }
 }
 
+# ReGameDLL_CS dlls/bot/cs_bot_manager.cpp: every map's CCSBotManager made
+# a new BotPhraseManager and BotProfileManager (loading BotChatter.db and
+# BotProfile.db again) and nothing freed the last ones: ~11 KB a map change
+# (ASan at exit, 24 changes). Made once and kept, as the files don't change
+# (freeing them could leave a bot's profile pointer dangling).
+patch_cs_botmanagers() {
+	local f="$1/3rdparty/ReGameDLL_CS/regamedll/dlls/bot/cs_bot_manager.cpp"
+	perl -0pi -e 's/(\r?\n)(\tTheBotPhrases = new BotPhraseManager;)/$1\t\/\/ iOS port: once, not again every map (the last ones were never freed)$1\tif (!TheBotPhrases)$1\t{$1$2/; s/(\r?\n)(\r?\n#ifdef REGAMEDLL_FIXES\r?\n\tAddServerCommands\(\);\r?\n#endif\r?\n\})/$1\t}$1$2/' "$f"
+	[ "$(grep -c 'if (!TheBotPhrases)' "$f")" = 1 ] && perl -0ne 'exit !/\t\}\r?\n\r?\n#ifdef REGAMEDLL_FIXES\r?\n\tAddServerCommands\(\);/' "$f" \
+		|| { echo "ReGameDLL: bot managers patch didn't apply to $f"; return 1; }
+}
+
+# ReGameDLL_CS dlls/cbase.cpp OnFreeEntPrivateData: CHostage::Spawn new's a
+# CLocalNav (3.2 KB) that nothing frees: every hostage leaked it at each map
+# change (ASan at exit: 36 of them in one lap).
+patch_cs_hostagenav() {
+	local f="$1/3rdparty/ReGameDLL_CS/regamedll/dlls/cbase.cpp"
+	perl -0pi -e 's/(\tpEntity->UpdateOnRemove\(\);(\r?\n))/$1$2\t\/\/ iOS port: a hostage\x27s local nav (new\x27d in CHostage::Spawn, never freed)$2\tif (CHostage *pHostage = dynamic_cast<CHostage *>(pEntity))$2\t{$2\t\tdelete pHostage->m_LocalNav;$2\t\tpHostage->m_LocalNav = nullptr;$2\t}$2/' "$f"
+	grep -q 'delete pHostage->m_LocalNav;' "$f" || { echo "ReGameDLL: hostage local nav patch didn't apply to $f"; return 1; }
+}
+
 # all of the above
 patch_cs16_all() {
-	patch_cs_filebase "$1" && patch_cs_stripnewline "$1" && patch_cs_tentendpos "$1" && patch_cs_projmatrix "$1"
+	patch_cs_filebase "$1" && patch_cs_stripnewline "$1" && patch_cs_tentendpos "$1" && patch_cs_projmatrix "$1" \
+		&& patch_cs_botmanagers "$1" && patch_cs_hostagenav "$1"
 }

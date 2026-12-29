@@ -119,6 +119,20 @@ phone's path). Nothing here was run on a phone.
   315.4 -> 315.4 MB at lap ends; AG 12 modes x 3, RSS 291.7 flat, pools
   86.10 / 86.15 / 86.20 (decal leak still in, MP-15); CS 8 maps x 3: see
   checklist. FileSystem Pool +8.5 KB over 16 loads remains (not chased).
+- MP-16 ReGameDLL leaked ~15 KB every CS map change: each map's
+  CCSBotManager made a new BotPhraseManager and BotProfileManager (BotChatter
+  and BotProfile parsed again) and never freed the last; each hostage's
+  CLocalNav (3.2 KB) was never freed. ASan at exit: 382 KB over a 25-map lap
+  before; 3.9 KB, all one-time, over 6 maps after. Fixed: patch_cs_botmanagers
+  (made once and kept: freeing could leave bots' profile pointers dangling),
+  patch_cs_hostagenav (freed in OnFreeEntPrivateData). Checked: bots,
+  rounds, rescues on cs_italy, cs_office, cs_747, cs_havana, de_dust2,
+  de_aztec; no ASan errors.
+- Memory after MP-15 (decals), CS 8 maps x 3 laps (plain): pools 135.24 /
+  135.23 / 135.30 (were 135.29 / 135.41 / 135.59). RSS 524.7 / 531.3 / 533.5
+  MB at lap ends: +2.2 MB lap 2 -> 3 with the engine's pools flat. The game
+  DLL leaks of MP-16 were still in that run (~0.1 MB a lap); the rest is not
+  explained. Mesa / malloc on the rig? Not proven either way. Phone needed.
 - AG upstream (not ours, not fixed): s_Bans maps "weapon_shotgun" to
   ag_ban_357 (aggamerules.cpp:662) before its own entry.
 - AG ASan: new-delete-type-mismatch in CVoiceStatus::FreeBitmaps
