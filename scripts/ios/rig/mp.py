@@ -117,8 +117,15 @@ def run_cs(a, t):
             while time.time() < deadline:
                 if not rig.pump(5):
                     break
-                ends = sum(1 for s in rig.lines[start:] if 'World triggered "Round_End"' in s)
-                if ends >= a.rounds + 1:  # the first one ends "Game_Commencing"
+                # rounds played: Round_Ends after a Round_Start (the restarts
+                # of "Game_Commencing" end rounds that never started)
+                ends = played = 0
+                for s in rig.lines[start:]:
+                    if 'World triggered "Round_Start"' in s:
+                        played = 1
+                    elif played and 'World triggered "Round_End"' in s:
+                        ends += 1
+                if ends >= a.rounds:
                     break
             if rig.p.poll() is not None:
                 t.row(lap, "cs", m, "-", "DIED", ""); return
@@ -129,7 +136,7 @@ def run_cs(a, t):
             probs = t.problems(lines)
             for s in probs:
                 rig.event("%s: %s" % (m, s))
-            ok = c["round_end"] >= a.rounds + 1 and c["kills"] > 0 and bots >= a.bots
+            ok = ends >= a.rounds and c["kills"] > 0 and bots >= a.bots
             t.row(lap, "cs", m, "-", "ok" if ok and not probs else ("PROBLEMS" if probs else "INCOMPLETE"),
                   " ".join("%s=%d" % kv for kv in c.items() if kv[1]) + " bots=%d problems=%d" % (bots, len(probs)))
         rig.sample(lap, "-", "lapend")
