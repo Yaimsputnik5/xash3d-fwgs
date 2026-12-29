@@ -50,6 +50,12 @@ class Rig:
         args = ["stdbuf", "-oL", "-eL", "./xash3d", "-game", game, "-dev", "1", "-windowed",
                 "-width", "852", "-height", "393", "-ref", "gles3compat", "-nointro",
                 "+set", "ios_cheat_ammo", "0", "+sv_cheats", "1", "+developer", "1"] + list(extra)
+        # the phone's GLES 3.0 has no glBufferStorage, so its GL2 shim runs
+        # without persistent buffers ("ASYNC MAP"); Mesa has it, and that
+        # path crashes in Mesa from CL_DrawParticles (team/mp MP-6).
+        # RIG_BUFSTOR=1 keeps Mesa's path.
+        if os.environ.get("RIG_BUFSTOR") != "1":
+            args.insert(args.index("-nointro"), "-nobufstor")
         env = dict(os.environ, XASH_RIG_STDIN="1", SDL_AUDIODRIVER="dummy", LD_LIBRARY_PATH=root,
                    ASAN_OPTIONS=os.environ.get("ASAN_OPTIONS",
                        "verify_asan_link_order=0:detect_leaks=1:halt_on_error=0:log_path=" + os.path.join(out, "asan")))

@@ -249,7 +249,8 @@ static NSString *JoinAddresses( void )
 // so one mode's settings never leak into the next.
 typedef struct
 {
-	const char *name;   // mm_<name>
+	const char *name;   // mm_<name>: at most 6 characters, AG drops a mode
+	                    // whose name is 10 or more (AgGame::IsValid)
 	const char *title;
 	const char *about;
 	const char *settings;
@@ -261,6 +262,9 @@ typedef struct
 	"sv_ag_ban_hgrenade 1\nsv_ag_ban_satchel 1\nsv_ag_ban_tripmine 1\nsv_ag_ban_snark 1\nsv_ag_ban_m203 1\n" \
 	"sv_ag_ban_9mmar 1\nsv_ag_ban_bockshot 1\nsv_ag_ban_uranium 1\nsv_ag_ban_bolts 1\nsv_ag_ban_rockets 1\n" \
 	"sv_ag_ban_357ammo 1\n"
+// a banned weapon can't be given either, start weapons included: a mode
+// that bans everything unbans its own weapons after this (ammo is given
+// whatever its ban)
 #define AG_NO_START \
 	"sv_ag_start_crowbar 0\nsv_ag_start_glock 0\nsv_ag_start_9mmar 0\n"
 #define AG_TEAMS "mp_teamplay 1\nmp_teamlist \"blue;red\"\n"
@@ -271,13 +275,13 @@ static const ag_mode_t ag_modes[] =
 { "tdm",      "Team Deathmatch",    "Blue against red", AG_TEAMS },
 { "arena",    "Arena",              "One on one, the winner stays in", "sv_ag_gametype arena\n" },
 { "lms",      "Last Man Standing",  "No respawns: the last one alive wins the round", "sv_ag_gametype lms\n" },
-{ "instagib", "Instagib",           "Tau cannons that kill in one hit", "sv_ag_gametype instagib\n" AG_NO_PICKUPS AG_NO_START
-	"sv_ag_start_gauss 1\nsv_ag_start_uranium 100\n" },
-{ "gungame",  "Gun Game",           "Each kill moves you to the next weapon; win with the crowbar", "sv_ag_gametype gungame\n" AG_NO_PICKUPS AG_NO_START },
-{ "lowgrav",  "Low Gravity",        "Deathmatch on the moon", "sv_gravity 200\n" },
-{ "crowbar",  "Crowbars Only",      "Deathmatch with crowbars", AG_NO_PICKUPS AG_NO_START "sv_ag_start_crowbar 1\n" },
-{ "snarks",   "Snarks Only",        "Deathmatch with snarks (and a crowbar)", AG_NO_PICKUPS AG_NO_START "sv_ag_start_crowbar 1\nsv_ag_start_snark 15\n" },
-{ "rockets",  "Rockets Only",       "Deathmatch with RPGs (and a crowbar)", AG_NO_PICKUPS AG_NO_START "sv_ag_start_crowbar 1\nsv_ag_start_rpg 1\nsv_ag_start_rockets 5\n" },
+{ "insta",    "Instagib",           "Tau cannons that kill in one hit", "sv_ag_gametype instagib\n" AG_NO_PICKUPS AG_NO_START
+	"sv_ag_ban_gauss 0\nsv_ag_start_gauss 1\nsv_ag_start_uranium 100\n" },
+{ "gun",      "Gun Game",           "Each kill moves you to the next weapon; win with the crowbar", "sv_ag_gametype gungame\n" AG_NO_PICKUPS AG_NO_START },
+{ "grav",     "Low Gravity",        "Deathmatch on the moon", "sv_gravity 200\n" },
+{ "crow",     "Crowbars Only",      "Deathmatch with crowbars", AG_NO_PICKUPS AG_NO_START "sv_ag_ban_crowbar 0\nsv_ag_start_crowbar 1\n" },
+{ "snarks",   "Snarks Only",        "Deathmatch with snarks (and a crowbar)", AG_NO_PICKUPS AG_NO_START "sv_ag_ban_crowbar 0\nsv_ag_ban_snark 0\nsv_ag_start_crowbar 1\nsv_ag_start_snark 15\n" },
+{ "rpg",      "Rockets Only",       "Deathmatch with RPGs (and a crowbar)", AG_NO_PICKUPS AG_NO_START "sv_ag_ban_crowbar 0\nsv_ag_ban_rpg 0\nsv_ag_start_crowbar 1\nsv_ag_start_rpg 1\nsv_ag_start_rockets 5\n" },
 { "ctf",      "Capture the Flag",   "Needs CTF maps (agctf_...)", "sv_ag_gametype ctf\n" AG_TEAMS },
 { "dom",      "Domination",         "Needs domination maps (agdom_...)", "sv_ag_gametype dom\n" AG_TEAMS },
 };

@@ -34,6 +34,8 @@ patch_menu_buttons 3rdparty/mainui
 patch_menu_text 3rdparty/mainui
 # the cheat's ammo, in each game's code
 . scripts/ios/patch_hlsdk.sh
+# fixes to cs16-client
+. scripts/ios/patch_cs16.sh
 
 mkdir -p build
 ./waf configure --enable-lto --ios build install --destdir=build/ios 2>&1 | tee build/waf.log
@@ -138,6 +140,7 @@ build_cs16() {
 	patch_menu_buttons "$cssrc/3rdparty/mainui_cpp" || return 1
 	patch_menu_text "$cssrc/3rdparty/mainui_cpp" || return 1
 	patch_cs_play_first "$cssrc/3rdparty/mainui_cpp" || return 1
+	patch_cs16_all "$cssrc" || return 1
 	cmake -S "$cssrc" -B "$cssrc/build" \
 		-DCMAKE_SYSTEM_NAME=iOS \
 		-DCMAKE_OSX_ARCHITECTURES=arm64 \
