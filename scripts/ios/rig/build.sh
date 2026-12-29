@@ -23,6 +23,8 @@ mkdir -p "$RIG"
 
 apt-get install -y -q libsdl2-dev libegl-dev libgles-dev libfreetype-dev libfontconfig-dev xvfb >/dev/null
 id rig >/dev/null 2>&1 || useradd -m rig
+# build.sh hands RIGDIR to rig at the end: let root use its checkouts again
+git config --global --get-all safe.directory | grep -qx "\*" || git config --global --add safe.directory "*"
 
 # the data, once per container
 if [ ! -d "$RIG/data/valve/maps" ]; then
@@ -55,6 +57,29 @@ for pair in master:valve opfor:gearbox bshift:bshift; do
 	mkdir -p "$W/$dir/dlls" "$W/$dir/cl_dlls"
 	cp "$hs"/build/dlls/*_amd64.so "$W/$dir/dlls/"; cp "$hs"/build/cl_dll/client_amd64.so "$W/$dir/cl_dlls/"
 done
+
+# Counter-Strike: cs16-client's client and menus and its ReGameDLL_CS
+# server (the game's own bots), with the iOS build's patches
+# (scripts/ios/patch_cs16.sh), in cstrike; extras.pk3 only the parts the IPA
+# ships. CS16=0 skips it.
+if [ "${CS16:-1}" = 1 ]; then
+	. "$SRC/scripts/ios/patch_mainui.sh"; . "$SRC/scripts/ios/patch_cs16.sh"
+	cs="$B/cs16-client"
+	[ -d "$cs" ] || git clone -q --recursive --depth 1 --shallow-submodules ${CS16_REV:+-b "$CS16_REV"} https://github.com/Velaron/cs16-client "$cs"
+	git -C "$cs" checkout -q -- . ; git -C "$cs" submodule foreach -q --recursive 'git checkout -q -- .'
+	git -C "$cs" log -1 --format='cs16-client %h %s'
+	patch_cs16_source "$cs"
+	SAN=""; BT=Release; [ "$KIND" = asan ] && { SAN="-fsanitize=address -fsanitize-recover=address -fno-omit-frame-pointer"; BT=RelWithDebInfo; }
+	cmake -S "$cs" -B "$cs/build" -DCMAKE_BUILD_TYPE=$BT -DBUILD_MAINUI=ON -DMAINUI_USE_STB=ON \
+		-DCMAKE_C_FLAGS="$SAN" -DCMAKE_CXX_FLAGS="$SAN" -DCMAKE_SHARED_LINKER_FLAGS="$SAN" >"$cs.cmake.log" 2>&1 || { tail -30 "$cs.cmake.log"; exit 1; }
+	cmake --build "$cs/build" --target client menu regamedll -j"$(nproc)" >"$cs.log" 2>&1 || { grep -E "error" "$cs.log" | head -40; exit 1; }
+	mkdir -p "$W/cstrike/cl_dlls" "$W/cstrike/dlls"
+	find "$cs/build" -name 'client*.so' -exec cp {} "$W/cstrike/cl_dlls/" \;
+	find "$cs/build" -name 'menu*.so' -exec cp {} "$W/cstrike/cl_dlls/" \;
+	find "$cs/build" -name 'cs*.so' -path '*regamedll*' -exec cp {} "$W/cstrike/dlls/" \;
+	pack_cs16_extras "$cs" "$W/cstrike/extras.pk3"
+	ls -l "$W"/cstrike/cl_dlls "$W"/cstrike/dlls
+fi
 
 # the data beside them (hard links: one copy on disk for both builds)
 for g in "$RIG"/data/*/; do cp -al -n "$g" "$W/" 2>/dev/null || cp -a -n "$g" "$W/"; done
