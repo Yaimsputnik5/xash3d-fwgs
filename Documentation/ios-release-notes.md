@@ -35,7 +35,7 @@ Already in ios-v0.1, the first numbered release:
 - **Half-Life, Opposing Force, Blue Shift and Counter-Strike 1.6** in one app (Counter-Strike experimental), picked on its *Choose a game* screen, which says for each game whether it's ready or which folder is missing.
 - **Touch controls** in the same style as the owner's other iOS ports (Jedi Knight, Serious Sam): a move stick where your left thumb lands, drag to look, FIRE with DUCK, USE and JUMP around it, ALT fire and RELOAD, and LIGHT for the flashlight (in Opposing Force, the night vision).
 - **A weapon wheel:** slide from NEXT WPN and pick a weapon by its HUD icon, with its ammo shown; in single player the game holds still while it's open.
-- **SAVE and LOAD:** tap for the game's save and load menus, hold for a third of a second to quick save or quick load.
+- **SAVE and LOAD:** tap for the game's save and load menus, hold for a third of a second to quick save or quick load. In Counter-Strike, which has no saving, those two buttons are **BUY** and **SCORES**.
 - **Metal graphics, up to 120 FPS:** the game draws with Metal on iOS 18 and newer (OpenGL ES 3.0 through ANGLE), and runs at 60 or 120 frames a second (hold FPS in MENU's tray).
 - **Tilt aiming (gyro)**, off until you switch it on, and controls you can make fainter (OPACITY, now in BUTTONS) or mirror to the other side (CTRL).
 - **The camera:** photos, selfies with the characters near you, bursts, a cinematic burst, and Action Freeze, a free camera around a frozen moment.
@@ -81,12 +81,16 @@ Exact positions shift a little to fit your screen; the buttons stay clear of the
 
 - **Slide** your thumb from NEXT WPN (about 10 points is enough) and the wheel opens at once: slide towards a weapon and lift to take it.
 - Or **hold** NEXT WPN for a third of a second: the wheel opens and stays open, and you tap a weapon.
-- Each slice is a weapon you have, with its HUD icon and its ammo, in the HUD's orange. The middle shows the one you're pointing at, its name and its ammo (in the clip | in reserve). Weapons with no ammo are faded.
+- Each slice is a weapon you have, with its HUD icon and its ammo, in the HUD's colour (orange; in Opposing Force, its green, as are LIGHT and the chapter list). The middle shows the one you're pointing at, its name and its ammo (in the clip | in reserve). Weapons with no ammo are faded.
 - The gap at the bottom of the wheel cancels. In single player the game holds still while the wheel is open. You feel a tick for each slice.
 
 #### SAVE and LOAD: tap for the menu, hold for a quick one
 
 **Tap SAVE** for the game's Save Game menu and **tap LOAD** for its Load Game menu, to pick a slot. **Hold SAVE** for about a **third of a second** to make a quick save, and **hold LOAD** to load it: a ring fills round the button, then it happens. **Why the hold?** So a stray touch near the top of the screen can't save over your quick save, or throw away your progress by loading: a tap only opens a menu. Sliding your finger off the button before the ring is full cancels, and if both are held, SAVE wins. In a network game there's no saving or loading.
+
+#### Counter-Strike: BUY and SCORES
+
+In Counter-Strike, SAVE and LOAD's buttons become **BUY** and **SCORES**, in the same places (they move, resize and fade with BUTTONS just as SAVE and LOAD do, and keep where you put them). **Tap BUY** for the buy menu, then tap what you want in it; as on a PC, you can buy only in your buy zone and during buy time. **Hold SCORES** to see the scoreboard, like Tab on a PC; it goes when you let go. They never save or load. Radio commands and dropping a weapon have no buttons yet.
 
 #### MENU and its hidden tray
 
@@ -140,9 +144,9 @@ These have had the least testing of anything in the app.
 
 - **Half-Life co-op**, up to 4 players through the campaign: on *Choose a game*, **hold** the Half-Life card for half a second, then pick *Co-op: host a chapter* (and a chapter) or *Co-op: join a friend*. Whoever reaches a level change takes everyone along, and a fallen player comes back next to a teammate. Co-op games can't be saved: host again from the chapter you reached.
 - **Multiplayer Modes:** Deathmatch, Team Deathmatch, Arena, Last Man Standing, Instagib, Gun Game, Low Gravity, Crowbars Only, Snarks Only, Rockets Only, Capture the Flag and Domination. They need the `ag` folder from the free *Adrenaline Gamer* mod (AG 6.6 on ModDB, or OpenAG's full package at openag.pro). Hold the *Multiplayer Modes* card to pick a mode, then *Multiplayer › Create game* to host it.
-- **Counter-Strike:** with your own Steam copy of Counter-Strike (its `cstrike` folder), using the open-source cs16-client and ReGameDLL_CS, with the game's own bots. The app doesn't include any of the bots' or Training's files: copy them from your own games into your `cstrike` folder.
-  - **Bots** need `BotProfile.db`, `BotChatter.db` and the folder `sound › radio › bot`, from your own *Counter-Strike: Condition Zero* (its `czero` folder) or a Counter-Strike copy that already has them. Without `BotProfile.db` no bots join; without the other two they play but don't talk.
-  - **Training** needs the maps `tr_1.bsp`, `tr_1a.bsp`, `tr_2.bsp` and `tr_3.bsp` (in `cstrike › maps`) and the folder `sound › training`. Steam's Counter-Strike may not have them; without them Training can't start.
+- **Counter-Strike:** with your own Steam copy of Counter-Strike (its `cstrike` folder), using the open-source cs16-client and ReGameDLL_CS, with the game's own bots. The app has its own list of bots (its own names), so bots join without any extra files.
+  - **Bot chatter:** bots talk only with `BotChatter.db` and the folder `sound › radio › bot` from your own *Counter-Strike: Condition Zero* (its `czero` folder) or a Counter-Strike copy that already has them; without them they play but don't talk. A `BotProfile.db` of your own is used in place of the app's.
+  - **Training** needs the maps `tr_1.bsp`, `tr_1a.bsp`, `tr_2.bsp` and `tr_3.bsp` (in `cstrike › maps`) and the folder `sound › training`. Steam's Counter-Strike may not have them; the main menu shows *Hazard course* only when `tr_1.bsp` is there.
 - **Joining:** the *Choose a game* screen shows the addresses friends join you at: your Wi-Fi address and, if Tailscale is running, your Tailscale address (for playing over the internet). In the game, use *Multiplayer › Internet/LAN game*, or add the server by its address. iOS asks once for **Local Network** access: allow it, to host or join. The screen stays on while you host: if the host's phone locks or leaves the app, the game freezes for everyone.
 
 #### Menus, switching games and the console
@@ -153,7 +157,7 @@ These have had the least testing of anything in the app.
 
 #### Small print
 
-- In single player the game holds still while the wheel, LEVEL or *Switch game* is open; a game with other players never holds still.
+- In single player the game holds still while the wheel, the cheat menu, LEVEL, MOVE & SIZE or *Switch game* is open; a game with other players never holds still.
 - The app keeps the screen on while you play.
 
 ### Known limitations
@@ -163,7 +167,7 @@ These have had the least testing of anything in the app.
 - **Beta, tested on one iPhone only:** the app has been played on the owner's own iPhone. Nothing else has been tried: no iPad (the app is marked for iPad, but has never been installed on one), no other iPhone models or iOS versions, no game controllers, keyboards or mice.
 - **The Metal graphics are new** in this release. If they fail to start, the app switches to Apple's older OpenGL ES by itself and says so once (*New graphics failed last time: using the old ones*); please report it if you see that.
 - **Playing with friends is the least finished part, sorry.** Co-op, Multiplayer Modes and Counter-Strike have had very little testing, and playing between two devices, over Wi-Fi or Tailscale, may not work yet. It needs more work. If you try it, a report of what happened, working or not, is very welcome.
-- **Counter-Strike's bots and Training** need files from your own games (see *Counter-Strike* under *Playing with friends*). Copying them in hasn't been tried with this version yet.
+- **Counter-Strike's bot chatter and Training** need files from your own games (see *Counter-Strike* under *Playing with friends*). Copying them in hasn't been tried with this version yet.
 - **Finding games on your Wi-Fi by itself (the LAN search) doesn't work for now**: iOS only lets apps with a special Apple permission send the broadcasts it uses, and sideloaded apps don't have it. Join by address instead (the *Choose a game* screen shows yours).
 - **Game data:** only Steam copies are expected to work. The *Choose a game* screen notices Steam's 25th anniversary update data (2023) and then adds its *Uplink* chapter to LEVEL. Other editions (old CDs, non-English versions) haven't been tried.
 - **Leaving the app doesn't save your game.** Quick save first.

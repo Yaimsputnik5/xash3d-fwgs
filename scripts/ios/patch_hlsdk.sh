@@ -16,3 +16,19 @@ patch_hlsdk_ammo() {
 		return 1
 	fi
 }
+
+# The voice icons' pixels leak at every level: CVoiceStatus::VidInit (each map
+# load) deletes its nine VGUI bitmaps and loads them again, but VGUI's Bitmap
+# has no destructor, so FreeVGUI's pixel buffer (_rgba in the VGUI headers,
+# new[] in Bitmap::setSize) is never freed, and one icon is deleted through an
+# Image pointer, the wrong type. Free the pixels, delete as BitmapTGA (what
+# vgui_LoadTGA* made). Same file in every game's branch.
+patch_hlsdk_voicebitmaps() {
+	local f="$1/cl_dll/voice_status.cpp"
+	perl -0pi -e 's/(\nvoid CVoiceStatus::FreeBitmaps\(\)\r?\n)/\n\/\/ the iOS port'"'"'s voice bitmap fix (xash3d-fwgs scripts\/ios\/patch_hlsdk.sh)\nstruct IOS_VoiceBitmap : public vgui::BitmapTGA\n{\n\tstatic void Free( vgui::Image *img )\n\t{\n\t\tvgui::BitmapTGA *b = static_cast<vgui::BitmapTGA *>( img );\n\n\t\tif( !b )\n\t\t\treturn;\n\t\tdelete[] static_cast<IOS_VoiceBitmap *>( b )->_rgba;\n\t\tdelete b;\n\t}\n};\n$1/' "$f"
+	perl -0pi -e 's/(\nvoid CVoiceStatus::FreeBitmaps\(\)\r?\n\{.*?)(\n\t\/\/ Clear references)/my ($a, $b) = ($1, $2); $a =~ s#\tdelete (m_p\w+);#\tIOS_VoiceBitmap::Free( $1 );#g; "$a$b"/se' "$f"
+	if [ "$(grep -c 'IOS_VoiceBitmap::Free( m_p' "$f")" -ne 9 ] || [ "$(grep -c 'IOS_VoiceBitmap' "$f")" -ne 11 ]; then
+		echo "voice bitmap patch didn't apply to $f"
+		return 1
+	fi
+}

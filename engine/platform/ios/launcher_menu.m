@@ -404,6 +404,25 @@ static BOOL IsAnniversaryData( NSString *root )
 
 @implementation XashLauncherController
 
+// (the picker at the app's start is never released; the one over a game,
+// "Switch game", is once it's dismissed)
+- (void)dealloc
+{
+	[NSObject cancelPreviousPerformRequestsWithTarget:self];
+	[[NSNotificationCenter defaultCenter] removeObserver:self];
+	[ring release];
+	[done release];
+	[docs release];
+	[root release];
+	[cards release];
+	[footer release];
+	[agmode release];
+	[coopmap release];
+	[heading release];
+	[cancel_title release];
+	[super dealloc];
+}
+
 - (BOOL)prefersStatusBarHidden { return YES; }
 - (BOOL)prefersHomeIndicatorAutoHidden { return YES; }
 
@@ -419,7 +438,7 @@ static BOOL IsAnniversaryData( NSString *root )
 	chosen = -1;
 	self.view.backgroundColor = [UIColor colorWithRed:0.07 green:0.07 blue:0.08 alpha:1.0];
 
-	UILabel *title = [[UILabel alloc] init];
+	UILabel *title = [[[UILabel alloc] init] autorelease];
 	title.text = heading ?: @"Choose a game";
 	title.textColor = [UIColor whiteColor];
 	title.font = [UIFont systemFontOfSize:26 weight:UIFontWeightBold];
@@ -438,19 +457,19 @@ static BOOL IsAnniversaryData( NSString *root )
 	[options setTitle:@"Options" forState:UIControlStateNormal];
 	[options addTarget:self action:@selector( showOptions ) forControlEvents:UIControlEventTouchUpInside];
 
-	UIStackView *bottom = [[UIStackView alloc] initWithArrangedSubviews:@[footer, options]];
+	UIStackView *bottom = [[[UIStackView alloc] initWithArrangedSubviews:@[footer, options]] autorelease];
 	bottom.spacing = 12;
 	bottom.alignment = UIStackViewAlignmentCenter;
 	[options setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
 
 	// which build this is, to tell builds apart when testing
-	UILabel *build = [[UILabel alloc] init];
+	UILabel *build = [[[UILabel alloc] init] autorelease];
 	build.text = IOS_BuildStamp();
 	build.textColor = [UIColor colorWithWhite:0.45 alpha:1.0];
 	build.font = [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightRegular];
 	[build setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
 
-	UIStackView *top = [[UIStackView alloc] initWithArrangedSubviews:@[title, build]];
+	UIStackView *top = [[[UIStackView alloc] initWithArrangedSubviews:@[title, build]] autorelease];
 	top.alignment = UIStackViewAlignmentFirstBaseline;
 	top.spacing = 20;
 
@@ -464,7 +483,7 @@ static BOOL IsAnniversaryData( NSString *root )
 		[top insertArrangedSubview:cancel atIndex:1];
 	}
 
-	UIStackView *page = [[UIStackView alloc] initWithArrangedSubviews:@[top, cards, bottom]];
+	UIStackView *page = [[[UIStackView alloc] initWithArrangedSubviews:@[top, cards, bottom]] autorelease];
 	page.axis = UILayoutConstraintAxisVertical;
 	page.spacing = 16;
 	page.translatesAutoresizingMaskIntoConstraints = NO;
@@ -547,7 +566,7 @@ static BOOL IsAnniversaryData( NSString *root )
 		[card addTarget:self action:@selector( cardTapped: ) forControlEvents:UIControlEventTouchUpInside];
 		[card addTarget:self action:@selector( cardLeft: ) forControlEvents:UIControlEventTouchUpOutside | UIControlEventTouchCancel | UIControlEventTouchDragExit];
 
-		UILabel *name = [[UILabel alloc] init];
+		UILabel *name = [[[UILabel alloc] init] autorelease];
 		name.text = @( g->title );
 		name.numberOfLines = 2;
 		name.textColor = ready ? [UIColor whiteColor] : [UIColor colorWithWhite:0.55 alpha:1.0];
@@ -556,12 +575,12 @@ static BOOL IsAnniversaryData( NSString *root )
 		name.adjustsFontSizeToFitWidth = YES;
 		name.minimumScaleFactor = 0.6;
 
-		UILabel *sub = [[UILabel alloc] init];
+		UILabel *sub = [[[UILabel alloc] init] autorelease];
 		sub.text = @( g->subtitle );
 		sub.textColor = [UIColor colorWithWhite:0.5 alpha:1.0];
 		sub.font = [UIFont systemFontOfSize:13];
 
-		UILabel *status = [[UILabel alloc] init];
+		UILabel *status = [[[UILabel alloc] init] autorelease];
 		status.text = [self statusText:state game:g];
 		status.numberOfLines = 3;
 		status.textColor = ready ? [UIColor colorWithRed:0.45 green:0.85 blue:0.45 alpha:1.0] : [UIColor colorWithRed:1.0 green:0.65 blue:0.3 alpha:1.0];
@@ -569,7 +588,7 @@ static BOOL IsAnniversaryData( NSString *root )
 		status.adjustsFontSizeToFitWidth = YES;
 		status.minimumScaleFactor = 0.7;
 
-		UIStackView *text = [[UIStackView alloc] initWithArrangedSubviews:@[name, sub, [[UIView alloc] init], status]];
+		UIStackView *text = [[[UIStackView alloc] initWithArrangedSubviews:@[name, sub, [[[UIView alloc] init] autorelease], status]] autorelease];
 		text.axis = UILayoutConstraintAxisVertical;
 		text.spacing = 4;
 		text.userInteractionEnabled = NO;

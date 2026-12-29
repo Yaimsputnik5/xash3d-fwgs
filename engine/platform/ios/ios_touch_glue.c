@@ -22,7 +22,7 @@ static qboolean ios_paused; // paused by us, for "Switch game"
 static const char *ios_touch_cmds[IOSTOUCH_CMD_COUNT] =
 {
 	"attack", "attack2", "duck", "use", "jump", "reload",
-	"forward", "back", "moveleft", "moveright", "speed",
+	"forward", "back", "moveleft", "moveright", "speed", "showscores",
 };
 
 static unsigned int ios_touch_held;
@@ -37,8 +37,18 @@ static qboolean IOS_TouchInGame( void )
 	return cls.state == ca_active && cls.key_dest == key_game && !cl.background && !Con_Visible( ) && !CL_IOSScreenFaded( );
 }
 
+int IOS_GameIsCS( void )
+{
+	return FI != NULL && GI != NULL && !Q_stricmp( GI->gamefolder, "cstrike" );
+}
+
 static void IOS_TouchRunAction( int action )
 {
+	// no saving or loading in Counter-Strike, whatever was queued
+	if( IOS_GameIsCS( ) && ( action == IOSTOUCH_ACT_QUICKSAVE || action == IOSTOUCH_ACT_QUICKLOAD
+		|| action == IOSTOUCH_ACT_SAVEMENU || action == IOSTOUCH_ACT_LOADMENU ))
+		return;
+
 	switch( action )
 	{
 	case IOSTOUCH_ACT_NEXTWEAPON:
@@ -74,6 +84,9 @@ static void IOS_TouchRunAction( int action )
 			IOSTouch_ShowMessage( "No saving or loading in a network game" );
 		else
 			Cbuf_AddText( action == IOSTOUCH_ACT_SAVEMENU ? "menu_savegame\n" : "menu_loadgame\n" );
+		break;
+	case IOSTOUCH_ACT_BUY:
+		Cbuf_AddText( "buy\n" );
 		break;
 	case IOSTOUCH_ACT_GAMES:
 		// the engine shuts down; the picked game starts at the app's next launch

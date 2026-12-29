@@ -1391,6 +1391,7 @@ void R_Shutdown( void )
 	GL2_ShimShutdown();
 #endif
 
+	R_ClearDecals(); // their polygons are in r_temppool: none may point into it after
 	Mem_FreePool( &r_temppool );
 
 #if XASH_GL4ES

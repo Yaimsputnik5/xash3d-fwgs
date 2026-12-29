@@ -265,7 +265,9 @@ static void IOS_PhotoUnpause( void )
 	photo.paused_by_us = false;
 }
 
-// the weapon wheel holds a single player game still while it's open
+// the weapon wheel holds a single player game still while it's open (and
+// the cheat menu, LEVEL's list, MOVE & SIZE). One flag, not a count: each
+// opener closes the others first (ios_touch.m), or the first to close lets go
 void IOS_HoldGame( int on )
 {
 	if( on )

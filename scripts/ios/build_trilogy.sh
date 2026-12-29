@@ -30,12 +30,11 @@ IPA_NAME=${IPA_NAME:-Xash3D-iOS-unsigned.ipa}
 
 # phone-sized menus (bigger close button and text), ours and CS's
 . scripts/ios/patch_mainui.sh
+. scripts/ios/patch_cs16.sh
 patch_menu_buttons 3rdparty/mainui
 patch_menu_text 3rdparty/mainui
 # the cheat's ammo, in each game's code
 . scripts/ios/patch_hlsdk.sh
-# fixes to cs16-client
-. scripts/ios/patch_cs16.sh
 
 mkdir -p build
 ./waf configure --enable-lto --ios build install --destdir=build/ios 2>&1 | tee build/waf.log
@@ -68,6 +67,12 @@ build_hlsdk() {
 	git clone --recursive --depth 1 -b "$branch" "$repo" "$src" || return 1
 	git -C "$src" log -1 --format='hlsdk %h %s'
 	patch_hlsdk_ammo "$src" || return 1
+	# the client's own fixes, for branches that build it; an optional game
+	# whose client code differs only gets a warning, not left out
+	if [ -z "$lib" ] && ! patch_hlsdk_voicebitmaps "$src"; then
+		[ "$repo" = "$HLSDK_REPO" ] && return 1
+		echo "::warning::voice bitmap patch not applied to hlsdk $branch"
+	fi
 
 	# Release builds of hlsdk are broken on iOS upstream, so build Debug,
 	# like scripts/gha/build_ios.sh does. Asserts are off: iOS keeps a game
@@ -124,17 +129,7 @@ build_cs16() {
 	rm -rf "$cssrc" "$staged"
 	git clone --recursive --depth 1 --shallow-submodules "$CS16_REPO" "$cssrc" || return 1
 	git -C "$cssrc" log -1 --format='cs16-client %h %s'
-	# The CS server opens the engine's filesystem_stdio itself, from the
-	# current directory, which on iOS is Documents, not the app: without it
-	# bot chatter loading reads a NULL filesystem (Training crashed). Also try
-	# the app's own folder, where the engine loaded it from.
-	csmod="$cssrc/3rdparty/ReGameDLL_CS/regamedll/public/interface.cpp"
-	perl -0pi -e 's|(_snprintf\(str, sizeof\(str\), "%s\.dylib", szAbsoluteModuleName\);\r?\n\t\thDLL = dlopen\(str, RTLD_NOW\);\r?\n)|$1\t\tif (!hDLL)\n\t\t{\n\t\t\t_snprintf(str, sizeof(str), "\@executable_path/%s", pModuleName);\n\t\t\thDLL = dlopen(str, RTLD_NOW);\n\t\t}\n|' "$csmod"
-	grep -q '@executable_path/%s' "$csmod" || { echo "cs16-client: filesystem path patch didn't apply"; return 1; }
-	patch_menu_buttons "$cssrc/3rdparty/mainui_cpp" || return 1
-	patch_menu_text "$cssrc/3rdparty/mainui_cpp" || return 1
-	patch_cs_play_first "$cssrc/3rdparty/mainui_cpp" || return 1
-	patch_cs16_all "$cssrc" || return 1
+	patch_cs16_source "$cssrc" || return 1
 	cmake -S "$cssrc" -B "$cssrc/build" \
 		-DCMAKE_SYSTEM_NAME=iOS \
 		-DCMAKE_OSX_ARCHITECTURES=arm64 \
@@ -153,25 +148,7 @@ build_cs16() {
 	mkdir -p "$staged/cstrike/cl_dlls" "$staged/cstrike/dlls"
 	find "$cssrc/build" -name 'client*.dylib' -exec cp {} "$staged/cstrike/cl_dlls/" \;
 	find "$cssrc/build" -name 'menu*.dylib' -exec cp {} "$staged/cstrike/cl_dlls/" \;
-	# only these parts of 3rdparty/cs16client-extras, never the rest
-	python3 - "$cssrc/3rdparty/cs16client-extras" "$staged/cstrike/extras.pk3" <<'PY' || return 1
-import os, sys, zipfile
-src, out = sys.argv[1], sys.argv[2]
-keep = ("touch/", "touch_default/", "touch_presets/", "userconfig.d/", "touch.cfg")
-banned = (".bsp", ".wav", ".mp3", ".mdl", ".spr", ".wad", ".db", ".pak")
-n = 0
-with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
-    for d, dirs, files in os.walk(src):
-        dirs.sort()
-        for f in sorted(files):
-            path = os.path.join(d, f)
-            name = os.path.relpath(path, src).replace(os.sep, "/")
-            if name.startswith(keep) and not name.lower().endswith(banned):
-                z.write(path, name)
-                n += 1
-print(f"cstrike/extras.pk3: {n} files of cs16-client's own")
-sys.exit(0 if n else 1)
-PY
+	pack_cs16_extras "$cssrc" "$staged/cstrike/extras.pk3" || return 1
 	find "$cssrc/build" -name 'cs*.dylib' -path '*regamedll*' -exec cp {} "$staged/cstrike/dlls/" \;
 	find "$staged" -name '*.dylib' | while read -r lib; do
 		base=$(basename "$lib" .dylib)

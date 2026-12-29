@@ -56,7 +56,9 @@ static int	gDecalCount;
 
 void R_ClearDecals( void )
 {
-	// the polys too: a new map dropped them all, the whole pool's worth
+	// the decals' polygons come from r_temppool: free them, or every level
+	// change leaves the last level's behind (iOS rig: ~5 KB a map load).
+	// Their surfaces may be gone already, so no R_DecalUnlink here.
 	for( int i = 0; i < MAX_RENDER_DECALS; i++ )
 	{
 		if( gDecalPool[i].polys )

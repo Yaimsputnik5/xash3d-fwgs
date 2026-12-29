@@ -1,0 +1,199 @@
+// Bot profiles for the iOS port's Counter-Strike, written for this
+// repository (names and settings of our own, not Valve's file): copies
+// of the game from before Steam's 2013 update have none, and ReGameDLL
+// adds no bot without one. A BotProfile.db in the player's own cstrike
+// folder wins over this one (scripts/ios/patch_cs16.sh, pack_cs16_extras).
+Default
+	Skill = 50
+	Aggression = 50
+	ReactionTime = 0.3
+	AttackDelay = 0
+	Teamwork = 75
+	WeaponPreference = none
+	Cost = 0
+	Difficulty = NORMAL
+	VoicePitch = 100
+	Skin = 0
+End
+Template Rifles
+	WeaponPreference = m4a1
+	WeaponPreference = ak47
+	WeaponPreference = famas
+	WeaponPreference = galil
+	WeaponPreference = mp5
+End
+Template Snipe
+	WeaponPreference = awp
+	WeaponPreference = scout
+	WeaponPreference = m4a1
+	WeaponPreference = ak47
+End
+Template Smg
+	WeaponPreference = mp5
+	WeaponPreference = p90
+	WeaponPreference = ump45
+	WeaponPreference = mac10
+	WeaponPreference = tmp
+End
+Template Heavy
+	WeaponPreference = m249
+	WeaponPreference = xm1014
+	WeaponPreference = m3
+	WeaponPreference = ak47
+End
+Template Easy
+	Skill = 20
+	Aggression = 20
+	ReactionTime = 0.60
+	Difficulty = EASY
+	Cost = 1
+End
+Template Normal
+	Skill = 50
+	Aggression = 50
+	ReactionTime = 0.40
+	Difficulty = NORMAL
+	Cost = 2
+End
+Template Hard
+	Skill = 75
+	Aggression = 70
+	ReactionTime = 0.25
+	Difficulty = HARD
+	Cost = 3
+End
+Template Expert
+	Skill = 95
+	Aggression = 90
+	ReactionTime = 0.15
+	Difficulty = EXPERT
+	Cost = 4
+End
+Easy+Rifles Alder
+	Skin = 1
+	VoicePitch = 90
+End
+Normal+Rifles Birch
+	Skin = 2
+	VoicePitch = 91
+End
+Hard+Rifles Cedar
+	Skin = 3
+	VoicePitch = 92
+End
+Expert+Rifles Elm
+	Skin = 4
+	VoicePitch = 93
+End
+Easy+Snipe Fir
+	Skin = 1
+	VoicePitch = 94
+End
+Normal+Snipe Hazel
+	Skin = 2
+	VoicePitch = 95
+End
+Hard+Snipe Juniper
+	Skin = 3
+	VoicePitch = 96
+End
+Expert+Snipe Larch
+	Skin = 4
+	VoicePitch = 97
+End
+Easy+Smg Maple
+	Skin = 1
+	VoicePitch = 98
+End
+Normal+Smg Oak
+	Skin = 2
+	VoicePitch = 99
+End
+Hard+Smg Pine
+	Skin = 3
+	VoicePitch = 100
+End
+Expert+Smg Rowan
+	Skin = 4
+	VoicePitch = 101
+End
+Easy+Heavy Spruce
+	Skin = 1
+	VoicePitch = 102
+End
+Normal+Heavy Willow
+	Skin = 2
+	VoicePitch = 103
+End
+Hard+Heavy Yew
+	Skin = 3
+	VoicePitch = 104
+End
+Expert+Heavy Ash
+	Skin = 4
+	VoicePitch = 105
+End
+Easy+Rifles Beech
+	Skin = 1
+	VoicePitch = 106
+End
+Normal+Rifles Cherry
+	Skin = 2
+	VoicePitch = 107
+End
+Hard+Rifles Hawthorn
+	Skin = 3
+	VoicePitch = 108
+End
+Expert+Rifles Holly
+	Skin = 4
+	VoicePitch = 109
+End
+Easy+Snipe Linden
+	Skin = 1
+	VoicePitch = 90
+End
+Normal+Snipe Poplar
+	Skin = 2
+	VoicePitch = 91
+End
+Hard+Snipe Sequoia
+	Skin = 3
+	VoicePitch = 92
+End
+Expert+Snipe Teak
+	Skin = 4
+	VoicePitch = 93
+End
+Easy+Smg Walnut
+	Skin = 1
+	VoicePitch = 94
+End
+Normal+Smg Aspen
+	Skin = 2
+	VoicePitch = 95
+End
+Hard+Smg Cypress
+	Skin = 3
+	VoicePitch = 96
+End
+Expert+Smg Laurel
+	Skin = 4
+	VoicePitch = 97
+End
+Easy+Heavy Olive
+	Skin = 1
+	VoicePitch = 98
+End
+Normal+Heavy Palm
+	Skin = 2
+	VoicePitch = 99
+End
+Hard+Heavy Sumac
+	Skin = 3
+	VoicePitch = 100
+End
+Expert+Heavy Tamarack
+	Skin = 4
+	VoicePitch = 101
+End
