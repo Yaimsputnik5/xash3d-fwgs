@@ -34,6 +34,21 @@ Real links (-> forward, <- back), first-visit order:
   R_Init: after a renderer restart gDecalPool points into the freed pool). After: the same probe
   shows no change in Render Zone. ref/soft has the same pattern (not used on iOS; untouched).
   Bigger on the phone for players who shoot a lot: each decal on screen is one mesh.
+- HL2-3 leak (all builds, every HUD init = every map load and save load; hlsdk client, so also
+  on PC): CVoiceStatus::VidInit -> FreeBitmaps deletes its 9 voice icons, but VGUI1's Bitmap has
+  no destructor (the ABI, which freevgui keeps; on iOS freevgui is linked into the client), so
+  each image's pixels (Bitmap::setSize's new[]) stayed. ASan at exit: 3.2 MB in 1845 objects for
+  one full route (205 loads x 9), 2.1 MB / 1215 for the shorter full7 (135 x 9). The speaker icon
+  is held as an Image, so its delete also had the wrong size (ASan new-delete-type-mismatch, once
+  per load). Fix: scripts/ios/patch_hlsdk.sh patch_hlsdk_voice_bitmaps (frees the pixels through
+  a pointer-to-member of a derived class, deletes the icon as its BitmapTGA), called by
+  build_trilogy.sh and the rig's build.sh; fails loudly if FreeBitmaps hasn't 9 deletes; skips a
+  tree without cl_dll/voice_status.cpp. Applies to master, opfor, bshift (checked); the optional
+  games' repo (ios-ag) is unchecked: if it differs, CI leaves that game out with a warning.
+  After (full8, same route as full5): direct leaks 3.55 MB / 2184 objects -> 0.32 MB / 330, no
+  Bitmap::setSize, no type mismatch; what's left is one-off (two blocks of 224 KB and 90 KB, and
+  1.25 MB of indirect leaks the same for every route length) plus 16 bytes per load at
+  VGui_Startup (vgui_int.cpp:90), not fixed.
 
 ## Rig notes for the lead
 - drive.py's ALERT regex misses the engine's crash line ("Crash: signal 11 ...") and the engine then
@@ -72,6 +87,13 @@ Real links (-> forward, <- back), first-visit order:
   breaks: the player hangs ~10 s, then falls (1344 units into c4a3's pool, 240 in c4a1a). Map
   design. Save checks made during the fall "moved"; the chain now waits there (SETTLE).
 - c2a3e drops the player into the compactor (z 680 -> 504) right after the cutscene: same.
+
+## Final route (full8, ASan, engine f1467d0 + the hlsdk patch)
+- c2a1 .. c5a1 through every map, 59 maps, side maps both ways: 194 checks, all OK (new map,
+  landing, 14 weapons carried, save/load and quick save/load). 0 ASan errors, exit code 0.
+  The table is in hl2-checklist.md.
+- The natural sequences below: 8 runs of the 10 cases (natr2..natr8 on 2e8e666 plus the first),
+  80/80 OK.
 
 ## Natural sequences (rig, ASan build, on 2e8e666)
 - On A Rail blast doors (c2a2g): first button press opens them, second closes them; the close
@@ -120,6 +142,10 @@ Real links (-> forward, <- back), first-visit order:
   outside the engine's pools; a 5-lap probe (7 maps a lap) gave 270.8 -> 272.9 MB with no pool
   and no texture growing (texture count 1059 every lap). Not explained: glibc fragmentation, Mesa
   (llvmpipe keeps textures in process memory) or game-DLL mallocs. Needs a longer run / heaptrack.
+- mem3 (same tour, both fixes: f1467d0 + the hlsdk patch): RSS at the lap ends 278.6, 278.6,
+  283.0 MB (mem2 282.6, 284.5, 290.5; mem1 287.6, 288.7, 291.3); c2a1 on arrival 267.1, 278.6,
+  278.6 MB (mem2 265.0, 282.5, 285.3); pools 30.31 MB at every lap end. The last lap's +4.4 MB
+  is a single step at c5a1's save load; 3 laps can't show whether that is growth.
 - texturelist's total grows ~0.37 MB a lap: only *dlight's size counter (GL_UploadTexture adds to
   tex->size on every update of the dlight atlas without resetting it); the texture is re-specified
   in place, 128x128. Cosmetic, not fixed.
