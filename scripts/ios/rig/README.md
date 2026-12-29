@@ -39,8 +39,25 @@ from `memlist`, seconds), `asan.*` (LeakSanitizer at exit).
 
 `drive.py`'s `Rig` class (pump, send, wait_mark, output_since, sample) is
 for other scripts to import. Useful console commands with `sv_cheats 1`:
-`ent_list`, `ent_info`, `ent_fire <target> <input>`, `noclip`, `impulse 101`,
-`changelevel`, `memlist`.
+`noclip`, `impulse 101`, `changelevel`, `memlist`; the entity tools
+(`ent_list`, `ent_info`, `ent_fire <index|name> <input>`, `ent_create`) also need
+`+sv_enttools_enable 1` on the command line and a map running (they are client
+commands of the server: "Unknown command" without them).
+
+drive.py runs the phone's renderer path: `-nobufstor` (the phone's GLES 3.0 has
+no glBufferStorage, so its shim runs ASYNC MAP); `RIG_BUFSTOR=1` keeps Mesa's
+BUF_STOR path. A `Crash: signal` line ends the run (exit code 3): the game's
+crash handler then waits in a message box that never returns under Xvfb, so
+drive.py kills the game's process group, as it does on exit, SIGTERM or timeout.
+god/notarget are sent until the game answers ON (sent before the client has
+connected they are lost).
+
+One game root per running instance: two runs on one root share its save/
+(level-change saves, quick.sav) and corrupt each other's level states. For a
+second run in parallel make its own root (`cp -al w-asan w2`, then an empty
+`w2/valve/save`), and remake it after each rebuild (install replaces files).
+`XASH_RIG_KEEPLIBS=1` keeps the game libraries loaded so LeakSanitizer can name
+their frames (with `ASAN_OPTIONS=...:fast_unwind_on_malloc=0`).
 
 ## Known
 
