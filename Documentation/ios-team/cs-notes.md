@@ -134,3 +134,20 @@ the game data beyond file names and counts.
   a game bug: it's re-run alone. From now on every parallel run gets its own
   `cp -al` copy of the game folder, and data isn't changed under a running
   game.
+- CS-14 (fixed, patch_cs16.sh): leaks that grew with every map change, in
+  ReGameDLL. (a) Each map's CCSBotManager made a new BotPhraseManager and
+  BotProfileManager without freeing the last map's: about 8 KB a map.
+  (b) Each hostage's CLocalNav (3.2 KB) was never freed, because entities
+  are freed without their destructors; it's now deleted in
+  OnFreeEntPrivateData. Tour2 (25 maps, ASan) exit LeakSanitizer: 319 KB in
+  2634 allocations, mostly these. After, leak2 (cs_italy plus 7
+  changelevels through hostage and bomb maps, 6 bots): 7.4 KB, no
+  CCSBotManager/CLocalNav entries, no ASan errors. Bots reconnect at every
+  map (new "connected" lines), so no profile pointer outlives its manager.
+  Left: profile names (BotProfile has no destructor, and profiles copy
+  templates by assignment, so freeing them is not safe without more work),
+  about 200 bytes a map; and pending bot chatter statements of a kicked
+  bot, about 2.5 KB over the whole tour.
+- Rig note: leak1 crashed on its first map in GL2_FlushPrims
+  (CL_DrawParticles): w-asan's engine predates hl2's cherry-picked fix.
+  Runs from here on use -nobufstor (the join's drive.py), the phone's path.
