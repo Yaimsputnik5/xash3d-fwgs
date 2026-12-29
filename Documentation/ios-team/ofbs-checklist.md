@@ -139,8 +139,23 @@ vs 88 s without).
 - OF night vision (impulse 100) on/off: green amplified view. The HUD
   numbers are not visible under it; whether PC draws them on top I can't
   tell here (compare on a phone).
-- Not yet: Pit Worm (of4a4), Gene Worm fight (of6a5), BS Rosenberg
-  (ba_yard5a) and Xen teleports beyond the exit triggers.
+- Boss and big fights, god on, monsters awake (fight.py, 120-150 s each):
+  of5a2, of6a3, of4a4 (Pit Worm), of6a5 (Gene Worm): no engine errors,
+  0 ASan errors. of6a5 logs only the missing port_suckout1 sound (above).
+  This only shows the fights run without faults; nobody killed a boss.
+- BS Rosenberg: only in ba_yard5a, as a scripted NPC with no navigation
+  node within 6000 units, so he is not a follower there; the follow test
+  doesn't apply. ba_yard5a for 90 s hands-off: no errors, no ASan errors
+  (with the patched bshift client too, see OFBS-2).
+- BS teleports (tele.py: touch each trigger_teleport as the player):
+  ba_xen3's secret teleport lands 37 units from its destination. The
+  teleports in ba_teleport1, ba_teleport2 and ba_xen6 sit behind
+  multisource masters and do nothing until their scripts unlock them, as
+  the maps intend. With ba_teleport1's relay switch_teleporter1 fired, its
+  teleport puts the player at the Xen holding spot (36 units off); in
+  ba_teleport2 the same leads on to ba_outro. Xen level-to-level changes
+  are in the exits above. Not done: Rosenberg's whole teleporter sequence
+  played through by hand.
 
 ## Per-map (errors from the save/load run: a map's line also shows the
 previous map's sounds when its save is loaded there)
