@@ -962,8 +962,13 @@ static void GL2_FlushPrims( void )
 			 * When DrawRangeElementsBaseVertex unavailiable, we need build 4 different index arrays (as sequence have period 4)
 			 * or just put 0-4 offset when it's availiable
 			 * */
+			// the range is of the index values before basevertex is added:
+			// triquads_ibo[0] at quad startindex / 4 holds startindex - startindex % 4
+			// and up, so starting the range at startindex let drivers that trust it
+			// (Mesa's llvmpipe) read vertices outside what they uploaded: a crash in
+			// CL_DrawTracers whenever startindex wasn't a multiple of 4
 			pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, gl2wrap.triquads_ibo[0] );
-			pglDrawRangeElementsBaseVertex( GL_TRIANGLES, startindex, startindex + count,
+			pglDrawRangeElementsBaseVertex( GL_TRIANGLES, startindex / 4 * 4, startindex / 4 * 4 + count - 1,
 				Q_min( count / 4 * 6, TRIQUADS_SIZE * 6 - startindex ), GL_UNSIGNED_SHORT,
 				(void *)(size_t)( startindex / 4 * 6 * 2 ), startindex % 4 );
 			pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, 0 );
