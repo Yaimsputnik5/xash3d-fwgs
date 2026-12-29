@@ -962,14 +962,13 @@ static void GL2_FlushPrims( void )
 			 * When DrawRangeElementsBaseVertex unavailiable, we need build 4 different index arrays (as sequence have period 4)
 			 * or just put 0-4 offset when it's availiable
 			 * */
-			// start and end bound the indices as read, before basevertex is
-			// added: they run from startindex rounded down to 4. Passing
-			// startindex itself (wrong whenever it isn't a multiple of 4) is
-			// undefined, and Mesa then fetches vertices outside the range and
-			// crashes (seen in Opposing Force's tracers, iOS rig)
-			const GLuint first = startindex - startindex % 4;
+			// start and end bound the index values BEFORE basevertex is added:
+			// those run from the quad's first corner, startindex - startindex % 4,
+			// for count vertices. Passing startindex itself put the lowest
+			// values below start whenever startindex % 4 != 0, and Mesa then
+			// read before its buffer (a crash with sparks, c2a1 on the rig)
 			pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, gl2wrap.triquads_ibo[0] );
-			pglDrawRangeElementsBaseVertex( GL_TRIANGLES, first, first + count - 1,
+			pglDrawRangeElementsBaseVertex( GL_TRIANGLES, startindex - startindex % 4, startindex - startindex % 4 + count - 1,
 				Q_min( count / 4 * 6, TRIQUADS_SIZE * 6 - startindex ), GL_UNSIGNED_SHORT,
 				(void *)(size_t)( startindex / 4 * 6 * 2 ), startindex % 4 );
 			pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, 0 );
@@ -977,7 +976,7 @@ static void GL2_FlushPrims( void )
 		else if( rpglDrawRangeElements )
 		{
 			pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, gl2wrap.triquads_ibo[startindex % 4] );
-			rpglDrawRangeElements( GL_TRIANGLES, startindex, startindex + count,
+			rpglDrawRangeElements( GL_TRIANGLES, startindex, startindex + count - 1, // end is inclusive
 				Q_min( count / 4 * 6, TRIQUADS_SIZE * 6 - startindex ), GL_UNSIGNED_SHORT,
 				(void *)(size_t)( startindex / 4 * 6 * 2 ));
 			pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, 0 );
