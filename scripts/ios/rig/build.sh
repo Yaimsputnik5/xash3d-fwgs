@@ -43,7 +43,7 @@ cp -a "$SRC" "$B/src"
 T=asan; [ "$KIND" = plain ] && T=fast
 ( cd "$B/src" && ./waf configure -8 -T "$T" --enable-gles3compat -o "$B/out" >"$B/configure.log" 2>&1 \
 	&& ./waf build install -o "$B/out" --destdir="$W" -j"$(nproc)" >"$B/build.log" 2>&1 ) \
-	|| { tail -30 "$B/configure.log" "$B/build.log"; exit 1; }
+	|| { tail -n 30 "$B/configure.log" "$B/build.log"; exit 1; }
 
 # the games' code: the branches CI builds, with the iOS patches
 . "$SRC/scripts/ios/patch_hlsdk.sh"
@@ -51,10 +51,63 @@ for pair in master:valve opfor:gearbox bshift:bshift; do
 	br=${pair%%:*}; dir=${pair##*:}; hs="$B/hlsdk-$br"
 	[ -d "$hs" ] || git clone -q --depth 1 --recursive --shallow-submodules -b "$br" https://github.com/FWGS/hlsdk-portable "$hs"
 	git -C "$hs" checkout -q -- . ; patch_hlsdk_ammo "$hs"
-	( cd "$hs" && ./waf configure -8 -T "$T" -o build >/dev/null && ./waf build -o build -j"$(nproc)" >"$hs.log" 2>&1 ) || { tail -30 "$hs.log"; exit 1; }
+	( cd "$hs" && ./waf configure -8 -T "$T" -o build >/dev/null && ./waf build -o build -j"$(nproc)" >"$hs.log" 2>&1 ) || { tail -n 30 "$hs.log"; exit 1; }
 	mkdir -p "$W/$dir/dlls" "$W/$dir/cl_dlls"
 	cp "$hs"/build/dlls/*_amd64.so "$W/$dir/dlls/"; cp "$hs"/build/cl_dll/client_amd64.so "$W/$dir/cl_dlls/"
 done
+
+# the fork's branches, as build_trilogy.sh's HLSDK_OPTIONAL_GAMES: ios-ag
+# (Multiplayer Modes, "ag") and ios-coop's server library hlcoop in valve.
+# cmake as on iOS (Debug with asserts off), with the sanitizer for asan.
+SAN=""; [ "$KIND" = asan ] && SAN="-fsanitize=address -fsanitize-recover=address -fno-omit-frame-pointer"
+CFL="-g -DNDEBUG $SAN"; [ "$KIND" = plain ] && CFL="-O2 -g -DNDEBUG"
+for entry in ios-ag:ag ios-coop:valve:hlcoop; do
+	IFS=: read -r br dir lib <<< "$entry"; hs="$B/hlsdk-$br"
+	[ -d "$hs" ] || git clone -q --depth 1 --recursive --shallow-submodules -b "$br" https://github.com/sithewok13-dev/hlsdk-portable "$hs"
+	git -C "$hs" checkout -q -- . ; patch_hlsdk_ammo "$hs"
+	extra=""; [ -n "$lib" ] && extra="-DSERVER_LIBRARY_NAME=$lib -DBUILD_CLIENT=OFF"
+	rm -rf "$hs/build" "$hs/stage"
+	( cmake -S "$hs" -B "$hs/build" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS_DEBUG="$CFL" -DCMAKE_CXX_FLAGS_DEBUG="$CFL" \
+		-D64BIT=ON -DCMAKE_SHARED_LINKER_FLAGS="$SAN" -DCMAKE_EXE_LINKER_FLAGS="$SAN" -DCMAKE_INSTALL_PREFIX="$hs/stage" -DGAMEDIR="$dir" $extra >"$hs.log" 2>&1 \
+		&& cmake --build "$hs/build" --target install -j"$(nproc)" >>"$hs.log" 2>&1 ) || { tail -n 30 "$hs.log"; exit 1; }
+	cp -a "$hs/stage/$dir/." "$W/$dir/"
+done
+
+# Counter-Strike as build_trilogy.sh's build_cs16 (its patches, the stb
+# menus, client + menu + ReGameDLL_CS), for Linux. cs16-client's own
+# extras.pk3 is never used: only the parts build_trilogy.sh ships.
+. "$SRC/scripts/ios/patch_mainui.sh"
+cs="$B/cs16-client"
+[ -d "$cs" ] || git clone -q --recursive --depth 1 --shallow-submodules https://github.com/Velaron/cs16-client "$cs"
+git -C "$cs" checkout -q -- . ; git -C "$cs" submodule foreach -q --recursive 'git checkout -q -- .'
+csmod="$cs/3rdparty/ReGameDLL_CS/regamedll/public/interface.cpp"
+perl -0pi -e 's|(_snprintf\(str, sizeof\(str\), "%s\.dylib", szAbsoluteModuleName\);\r?\n\t\thDLL = dlopen\(str, RTLD_NOW\);\r?\n)|$1\t\tif (!hDLL)\n\t\t{\n\t\t\t_snprintf(str, sizeof(str), "\@executable_path/%s", pModuleName);\n\t\t\thDLL = dlopen(str, RTLD_NOW);\n\t\t}\n|' "$csmod"
+grep -q '@executable_path/%s' "$csmod" || { echo "cs16-client: filesystem path patch didn't apply"; exit 1; }
+patch_menu_buttons "$cs/3rdparty/mainui_cpp"; patch_menu_text "$cs/3rdparty/mainui_cpp"; patch_cs_play_first "$cs/3rdparty/mainui_cpp"
+. "$SRC/scripts/ios/patch_cs16.sh"; patch_cs16_all "$cs"
+CSCFL="-O1 -g $SAN"; [ "$KIND" = plain ] && CSCFL="-O2 -g"
+rm -rf "$cs/build"
+( cmake -S "$cs" -B "$cs/build" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_FLAGS_RELWITHDEBINFO="$CSCFL" \
+	-DCMAKE_CXX_FLAGS_RELWITHDEBINFO="$CSCFL" -DCMAKE_SHARED_LINKER_FLAGS="$SAN" -DCMAKE_EXE_LINKER_FLAGS="$SAN" \
+	-DBUILD_MAINUI=ON -DMAINUI_USE_STB=ON >"$cs.log" 2>&1 \
+	&& cmake --build "$cs/build" --target client menu regamedll -j"$(nproc)" >>"$cs.log" 2>&1 ) \
+	|| { grep -E "error" "$cs.log" | head -40; tail -n 20 "$cs.log"; exit 1; }
+mkdir -p "$W/cstrike/cl_dlls" "$W/cstrike/dlls"
+find "$cs/build" \( -name 'client*.so' -o -name 'menu*.so' \) -exec cp {} "$W/cstrike/cl_dlls/" \;
+find "$cs/build" -name 'cs*.so' -path '*regamedll*' -exec cp {} "$W/cstrike/dlls/" \;
+python3 - "$cs/3rdparty/cs16client-extras" "$W/cstrike/extras.pk3" <<'EOF'
+import os, sys, zipfile
+src, out = sys.argv[1], sys.argv[2]
+keep = ("touch/", "touch_default/", "touch_presets/", "userconfig.d/", "touch.cfg")
+banned = (".bsp", ".wav", ".mp3", ".mdl", ".spr", ".wad", ".db", ".pak")
+with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
+    for d, dirs, files in os.walk(src):
+        for f in files:
+            path = os.path.join(d, f); name = os.path.relpath(path, src).replace(os.sep, "/")
+            if name.startswith(keep) and not name.lower().endswith(banned):
+                z.write(path, name)
+EOF
+ls "$W/cstrike/cl_dlls" "$W/cstrike/dlls"
 
 # the data beside them (hard links: one copy on disk for both builds)
 for g in "$RIG"/data/*/; do cp -al -n "$g" "$W/" 2>/dev/null || cp -a -n "$g" "$W/"; done
