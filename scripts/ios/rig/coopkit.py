@@ -308,6 +308,20 @@ s = s.replace(old, '''	}
 		if( CoopSpotByLandmark( pPlayer, vecSpot ))
 			pPlayer->pev->origin = vecSpot;
 	}
+	else if( UTIL_IsCoop() )
+	{
+		// a start spot meant for where the train is in single player (c2a2c,
+		// c2a2f: over a live rail when the train isn't there): somewhere safe
+		// near it
+		Vector vecFloor = pPlayer->pev->origin, vecSpot;
+		TraceResult tr;
+
+		UTIL_TraceHull( vecFloor, vecFloor - Vector( 0, 0, 1024 ), dont_ignore_monsters, human_hull, pPlayer->edict(), &tr );
+		if( !tr.fStartSolid && tr.flFraction < 1.0f )
+			vecFloor = tr.vecEndPos;
+		if( !CoopSpotSafe( vecFloor ) && CoopFreeSpotAt( vecFloor, pPlayer, 256.0f, vecSpot ))
+			pPlayer->pev->origin = vecSpot;
+	}
 
 	return pentSpawnSpot;
 }''')
