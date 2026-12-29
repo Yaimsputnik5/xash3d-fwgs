@@ -30,6 +30,7 @@ enum
 	IOSTOUCH_CMD_MOVELEFT,
 	IOSTOUCH_CMD_MOVERIGHT,
 	IOSTOUCH_CMD_SPEED, // walk: held while the stick is used off the run marker
+	IOSTOUCH_CMD_SHOWSCORES, // Counter-Strike's SCORES (in LOAD's place)
 	IOSTOUCH_CMD_COUNT
 };
 
@@ -48,6 +49,7 @@ enum
 	IOSTOUCH_ACT_GAMES, // end the game (a next one was picked, see IOS_PresentSwitch)
 	IOSTOUCH_ACT_PAUSE, // single player paused while "Switch game" is up...
 	IOSTOUCH_ACT_UNPAUSE, // ...and on again after its Cancel
+	IOSTOUCH_ACT_BUY, // Counter-Strike's BUY (in SAVE's place): its buy menu
 };
 
 // Once per engine frame. window is the SDL_Window; ingame says whether the
@@ -88,6 +90,9 @@ void IOSTouch_SetShowTaps( int on );
 
 // engine side (ios_touch_glue.c)
 void IOS_TouchFrame( void );
+// the running game is Counter-Strike (cstrike): BUY and SCORES in place
+// of SAVE and LOAD, which a listen server can't use
+int IOS_GameIsCS( void );
 void IOS_TouchGetMove( float *pitch, float *yaw );
 
 // Photo kinds, also the bits of the PHOTO option

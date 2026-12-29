@@ -275,6 +275,23 @@ static const button_def_t buttons[BTN_COUNT] =
 [BTN_CAM_FREEZE] = { "FREEZE",      KIND_TRAY,    0,                      20, 0, ROW_CAM },
 };
 
+// Counter-Strike (a listen server: no saving): SAVE and LOAD's spots are BUY
+// (a tap opens the buy menu) and SCORES (the scoreboard while held, Tab on
+// PC), kept where SAVE and LOAD are, at their size, OPACITY and MOVE & SIZE
+static int cs_mode;
+static const button_def_t cs_buy    = { "BUY",    KIND_TAP,  IOSTOUCH_ACT_BUY,        22, 0, ROW_MAIN };
+static const button_def_t cs_scores = { "SCORES", KIND_HOLD, IOSTOUCH_CMD_SHOWSCORES, 22, 0, ROW_MAIN };
+
+// what a button does in the game running now
+static const button_def_t *Def( int b )
+{
+	if( cs_mode && b == BTN_QSAVE )
+		return &cs_buy;
+	if( cs_mode && b == BTN_QLOAD )
+		return &cs_scores;
+	return &buttons[b];
+}
+
 typedef enum { ROLE_NONE, ROLE_STICK, ROLE_LOOK, ROLE_BUTTON, ROLE_IGNORE, ROLE_MOVE } role_t;
 
 typedef struct
@@ -688,6 +705,7 @@ static void SaveGyro( void )
 - (void)updateHolds;
 - (int)gyroThumbDown;
 - (int)savePending;
+- (void)setGameButtons;
 - (void)countFrame:(CFTimeInterval)now restart:(int)restart;
 - (void)showToast:(NSString *)text;
 - (void)placeToast;
@@ -2830,7 +2848,7 @@ static int MoveShows( int i )
 	{
 		float k = move_size[b];
 		move_size_slider.value = k;
-		move_size_label.text = [NSString stringWithFormat:@"%s\n%d%%", move_titles[b], (int)lroundf( k * 100.0f )];
+		move_size_label.text = [NSString stringWithFormat:@"%s\n%d%%", Def( b ) != &buttons[b] ? Def( b )->label : move_titles[b], (int)lroundf( k * 100.0f )];
 	}
 	else
 	{
@@ -3590,8 +3608,8 @@ static UIImage *TemplateImage( const unsigned char *rgba, int w, int h )
 			s->button = b;
 			[self setPressed:b on:1];
 
-			if( buttons[b].kind == KIND_HOLD )
-				held_cmds |= BIT_CMD( buttons[b].arg );
+			if( Def( b )->kind == KIND_HOLD )
+				held_cmds |= BIT_CMD( Def( b )->arg );
 		}
 		else if( [self inStickZone:p] && ![self stickTaken] )
 		{
@@ -3727,7 +3745,7 @@ static UIImage *TemplateImage( const unsigned char *rgba, int w, int h )
 	else if( s->role == ROLE_BUTTON )
 	{
 		int b = s->button;
-		const button_def_t *def = &buttons[b];
+		const button_def_t *def = Def( b );
 		int tap = !cancelled && !s->off && !s->done;
 
 		if( !( def->kind == KIND_HOLD && [self holdingCommand:def->arg except:s] ))
@@ -3939,7 +3957,7 @@ static UIImage *TemplateImage( const unsigned char *rgba, int w, int h )
 		if( !s->touch || s->role != ROLE_BUTTON || s->off || s->done )
 			continue;
 
-		def = &buttons[s->button];
+		def = Def( s->button );
 
 		if( def->hold <= 0 )
 			continue;
@@ -4026,6 +4044,14 @@ static UIImage *TemplateImage( const unsigned char *rgba, int w, int h )
 			break;
 		}
 	}
+}
+
+// the game changed (cstrike or not): SAVE and LOAD's spots named for it
+- (void)setGameButtons
+{
+	btn_labels[BTN_QSAVE].text = @( Def( BTN_QSAVE )->label );
+	btn_labels[BTN_QLOAD].text = @( Def( BTN_QLOAD )->label );
+	[self updateLabels];
 }
 
 // SAVE held (not slid off, not fired yet): LOAD gives way to it
@@ -4428,6 +4454,14 @@ void IOSTouch_Frame( void *window, int ingame, int console )
 			[host.window addGestureRecognizer:probe];
 			[probe release];
 			probed = host.window;
+		}
+
+		// (the engine can run again with another game: back to "Choose a game")
+		if( IOS_GameIsCS( ) != cs_mode )
+		{
+			[overlay releaseAll];
+			cs_mode = !cs_mode;
+			[overlay setGameButtons];
 		}
 
 		if( ingame != overlay_shown )
