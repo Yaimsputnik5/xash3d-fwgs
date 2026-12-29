@@ -95,7 +95,7 @@ class Tour:
 
 def run_cs(a, t):
     maps = a.maps.split(",") if a.maps else CS_MAPS
-    rig = Rig(a.root, a.out, "cstrike", extra=["-dll", "@cs", "+maxplayers", str(a.bots + 2)])
+    rig = Rig(a.root, a.out, "cstrike", extra=["-dll", "@cs", "+maxplayers", str(a.bots + 2)] + a.args.split())
     rig.pump(8); rig.wait_mark(180)
     for c in ["bot_join_after_player 0", "mp_roundtime %s" % a.roundtime, "mp_freezetime 2",
               "mp_timelimit 0", "mp_maxrounds 0", "mp_winlimit 0", "mp_autoteambalance 1", "log on", "mp_logecho 1"] + a.cmd:
@@ -148,7 +148,7 @@ def run_ag(a, t):
     names = write_ag_modes(os.path.join(a.root, "ag"))
     modes = a.modes.split(",") if a.modes else ["mm_" + n for n in names]
     maps = a.maps.split(",") if a.maps else ["boot_campx"]
-    rig = Rig(a.root, a.out, "ag", extra=["-dll", "@ag", "+maxplayers", "8"])
+    rig = Rig(a.root, a.out, "ag", extra=["-dll", "@ag", "+maxplayers", "8"] + a.args.split())
     rig.pump(8); rig.wait_mark(180)
     for c in ["log on", "mp_logecho 1"] + a.cmd:
         rig.send(c)
@@ -183,7 +183,7 @@ def run_ag(a, t):
 
 def run_coop(a, t):
     maps = a.maps.split(",") if a.maps else COOP_MAPS
-    rig = Rig(a.root, a.out, "valve", extra=["-dll", "@hlcoop", "+maxplayers", "4", "+coop", "1", "+deathmatch", "0"])
+    rig = Rig(a.root, a.out, "valve", extra=["-dll", "@hlcoop", "+maxplayers", "4", "+coop", "1", "+deathmatch", "0"] + a.args.split())
     rig.pump(8); rig.wait_mark(180)
     for c in a.cmd:
         rig.send(c)
@@ -220,6 +220,7 @@ def main():
     ap.add_argument("--maptime", type=float, default=420, help="CS: most seconds on one map")
     ap.add_argument("--dwell", type=float, default=30)
     ap.add_argument("--cmd", action="append", default=[])
+    ap.add_argument("--args", default="", help="more engine arguments, e.g. \"-port 27041\"")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     t = Tour(a)

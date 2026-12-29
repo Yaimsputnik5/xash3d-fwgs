@@ -1,0 +1,313 @@
+diff --git a/dlls/gamerules.cpp b/dlls/gamerules.cpp
+index 78504e3..7e2dfc7 100644
+--- a/dlls/gamerules.cpp
++++ b/dlls/gamerules.cpp
+@@ -58,6 +58,176 @@ BOOL CGameRules::CanHaveAmmo( CBasePlayer *pPlayer, const char *pszAmmoName, int
+ 	return FALSE;
+ }
+ 
++
++//=========================================================
++// co-op: the engine starts every map afresh when there is more than one
++// player slot (no smooth transition, sv_game.c), and a player who dies
++// respawns with nothing. So the game keeps each player's kit itself: what
++// they carry when a level change takes everyone along, and what they had
++// when they died, given back when they next spawn on that map.
++//=========================================================
++typedef struct
++{
++	char	map[32];		// the map the kit is for
++	BOOL	keepHealth;	// level change: health and armour too
++	float	health, armor;
++	int	suit, longjump;
++	int	ammo[MAX_AMMO_SLOTS];
++	int	count;
++	char	items[MAX_WEAPONS][32];
++	int	clip[MAX_WEAPONS];
++	char	active[32];
++} coopkit_t;
++
++static coopkit_t g_CoopKit[33];
++
++static void CoopTakeKit( CBasePlayer *pl, coopkit_t *k )
++{
++	memset( k, 0, sizeof( *k ));
++	k->health = pl->pev->health;
++	k->armor = pl->pev->armorvalue;
++	k->suit = FBitSet( pl->pev->weapons, 1 << WEAPON_SUIT ) ? 1 : 0;
++	k->longjump = pl->m_fLongJump;
++	memcpy( k->ammo, pl->m_rgAmmo, sizeof( k->ammo ));
++	if( pl->m_pActiveItem )
++		strncpy( k->active, STRING( pl->m_pActiveItem->pev->classname ), sizeof( k->active ) - 1 );
++
++	for( int i = 0; i < MAX_ITEM_TYPES; i++ )
++	{
++		for( CBasePlayerItem *it = pl->m_rgpPlayerItems[i]; it && k->count < MAX_WEAPONS; it = it->m_pNext )
++		{
++			CBasePlayerWeapon *w = (CBasePlayerWeapon *)it->GetWeaponPtr();
++
++			strncpy( k->items[k->count], STRING( it->pev->classname ), sizeof( k->items[0] ) - 1 );
++			k->clip[k->count] = w ? w->m_iClip : -1;
++			k->count++;
++		}
++	}
++}
++
++void CoopSaveKit( CBasePlayer *pl, const char *map, BOOL keepHealth )
++{
++	int idx = pl->entindex();
++
++	if( !UTIL_IsCoop() || idx < 1 || idx > 32 )
++		return;
++	CoopTakeKit( pl, &g_CoopKit[idx] );
++	strncpy( g_CoopKit[idx].map, map, sizeof( g_CoopKit[idx].map ) - 1 );
++	g_CoopKit[idx].keepHealth = keepHealth;
++}
++
++void CoopForgetKit( int idx )
++{
++	if( idx >= 1 && idx <= 32 )
++		memset( &g_CoopKit[idx], 0, sizeof( g_CoopKit[idx] ));
++}
++
++void CoopGiveKit( CBasePlayer *pl )
++{
++	int idx = pl->entindex();
++	coopkit_t mate, *k = NULL;
++
++	if( !UTIL_IsCoop() || idx < 1 || idx > 32 )
++		return;
++
++	if( g_CoopKit[idx].map[0] && !strcmp( g_CoopKit[idx].map, STRING( gpGlobals->mapname )))
++		k = &g_CoopKit[idx];
++	else
++	{
++		// joining part way: what a living teammate carries, at full ammo for the weapons only
++		for( int i = 1; i <= gpGlobals->maxClients && !k; i++ )
++		{
++			CBasePlayer *p = (CBasePlayer *)UTIL_PlayerByIndex( i );
++
++			if( !p || p == pl || !p->IsPlayer() || !p->IsAlive() || !FBitSet( p->pev->weapons, 1 << WEAPON_SUIT ))
++				continue;
++			CoopTakeKit( p, &mate );
++			mate.keepHealth = FALSE;
++			memset( mate.ammo, 0, sizeof( mate.ammo ));
++			for( int j = 0; j < mate.count; j++ )
++				mate.clip[j] = -2; // keep the weapon's own
++			k = &mate;
++		}
++	}
++	if( !k )
++		return;
++
++	if( k->suit )
++		SetBits( pl->pev->weapons, 1 << WEAPON_SUIT );
++	if( k->longjump )
++	{
++		pl->m_fLongJump = TRUE;
++		g_engfuncs.pfnSetPhysicsKeyValue( pl->edict(), "slj", "1" );
++	}
++	if( k->keepHealth )
++	{
++		pl->pev->health = ( k->health > 1.0f ? k->health : 1.0f );
++		pl->pev->armorvalue = k->armor;
++	}
++
++	// GiveNamedItem keeps the pointer as the weapon's classname (MAKE_STRING):
++	// hand it the engine's copy, not this kit's buffer
++	for( int j = 0; j < k->count; j++ )
++		pl->GiveNamedItem( STRING( ALLOC_STRING( k->items[j] )));
++
++	if( k != &mate )
++		memcpy( pl->m_rgAmmo, k->ammo, sizeof( pl->m_rgAmmo ));
++
++	for( int i = 0; i < MAX_ITEM_TYPES; i++ )
++	{
++		for( CBasePlayerItem *it = pl->m_rgpPlayerItems[i]; it; it = it->m_pNext )
++		{
++			CBasePlayerWeapon *w = (CBasePlayerWeapon *)it->GetWeaponPtr();
++
++			for( int j = 0; w && j < k->count; j++ )
++			{
++				if( k->clip[j] >= 0 && !strcmp( k->items[j], STRING( it->pev->classname )))
++					w->m_iClip = k->clip[j];
++			}
++		}
++	}
++
++	if( k->active[0] )
++		pl->SelectItem( k->active );
++
++	if( k == &g_CoopKit[idx] )
++		g_CoopKit[idx].map[0] = 0; // used
++}
++
++// a free spot next to pMate for pPlayer, in line of sight of where pMate stands
++BOOL CoopSpotNear( CBaseEntity *pMate, CBaseEntity *pPlayer, Vector &vecOut )
++{
++	int solid = pPlayer->pev->solid;
++	BOOL found = FALSE;
++
++	// out of the way of the traces while looking (it may stand inside pMate)
++	pPlayer->pev->solid = SOLID_NOT;
++	UTIL_SetOrigin( pPlayer->pev, pPlayer->pev->origin );
++
++	// 64 units away, or just clear of them (36) where that is too far
++	for( int j = 0; j < 16 && !found; j++ )
++	{
++		float flAngle = pMate->pev->angles.y + 180.0f + ( j % 8 ) * 45.0f;
++		Vector vecSpot = pMate->pev->origin + Vector( cos( flAngle * M_PI / 180.0f ), sin( flAngle * M_PI / 180.0f ), 0 ) * ( j < 8 ? 64.0f : 36.0f );
++		TraceResult tr;
++
++		UTIL_TraceHull( pMate->pev->origin, vecSpot, dont_ignore_monsters, human_hull, pMate->edict(), &tr );
++		if( tr.fStartSolid || tr.fAllSolid || tr.flFraction < 1.0f )
++			continue;
++
++		UTIL_TraceHull( vecSpot, vecSpot, dont_ignore_monsters, human_hull, pPlayer->edict(), &tr );
++		if( tr.fStartSolid || tr.fAllSolid )
++			continue;
++
++		vecOut = vecSpot;
++		found = TRUE;
++	}
++
++	pPlayer->pev->solid = solid;
++	UTIL_SetOrigin( pPlayer->pev, pPlayer->pev->origin );
++	return found;
++}
++
+ //=========================================================
+ //=========================================================
+ edict_t *CGameRules::GetPlayerSpawnSpot( CBasePlayer *pPlayer )
+@@ -81,21 +251,10 @@ edict_t *CGameRules::GetPlayerSpawnSpot( CBasePlayer *pPlayer )
+ 			if( !pMate || pMate == pPlayer || !pMate->IsPlayer() || !pMate->IsAlive() || FStrEq( STRING( pMate->pev->netname ), "" ))
+ 				continue;
+ 
+-			// a free spot around them, in line of sight of where they stand
+-			for( int j = 0; j < 8; j++ )
+-			{
+-				float flAngle = pMate->pev->angles.y + 180.0f + j * 45.0f;
+-				Vector vecSpot = pMate->pev->origin + Vector( cos( flAngle * M_PI / 180.0f ), sin( flAngle * M_PI / 180.0f ), 0 ) * 64.0f;
+-				TraceResult tr;
+-
+-				UTIL_TraceHull( pMate->pev->origin, vecSpot, dont_ignore_monsters, human_hull, pMate->edict(), &tr );
+-				if( tr.fStartSolid || tr.fAllSolid || tr.flFraction < 1.0f )
+-					continue;
+-
+-				UTIL_TraceHull( vecSpot, vecSpot, dont_ignore_monsters, human_hull, pPlayer->edict(), &tr );
+-				if( tr.fStartSolid || tr.fAllSolid )
+-					continue;
++			Vector vecSpot;
+ 
++			if( CoopSpotNear( pMate, pPlayer, vecSpot ))
++			{
+ 				pPlayer->pev->origin = vecSpot;
+ 				pPlayer->pev->angles = pMate->pev->angles;
+ 				pPlayer->pev->angles.x = 0;
+diff --git a/dlls/gamerules.h b/dlls/gamerules.h
+index 1e6387e..c98576a 100644
+--- a/dlls/gamerules.h
++++ b/dlls/gamerules.h
+@@ -390,4 +390,10 @@ protected:
+ };
+ 
+ extern DLL_GLOBAL CGameRules *g_pGameRules;
++
++// co-op (gamerules.cpp)
++void CoopSaveKit( CBasePlayer *pl, const char *map, BOOL keepHealth );
++void CoopForgetKit( int idx );
++void CoopGiveKit( CBasePlayer *pl );
++BOOL CoopSpotNear( CBaseEntity *pMate, CBaseEntity *pPlayer, Vector &vecOut );
+ #endif // GAMERULES_H
+diff --git a/dlls/player.cpp b/dlls/player.cpp
+index cfe96e4..877663c 100644
+--- a/dlls/player.cpp
++++ b/dlls/player.cpp
+@@ -1875,8 +1875,38 @@ void CBasePlayer::UpdateStatusBar()
+ #define	CLIMB_PUNCH_X			-7  // how far to 'punch' client X axis when climbing
+ #define CLIMB_PUNCH_Z			7	// how far to 'punch' client Z axis when climbing
+ 
++// co-op: a player standing inside another (a teleport or a spawn spot both
++// used) steps aside, as neither could move otherwise
++static void CoopUnstick( CBasePlayer *pl )
++{
++	static float s_flNext[33];
++	int idx = pl->entindex();
++	TraceResult tr;
++	Vector vecSpot;
++
++	if( !UTIL_IsCoop() || idx < 1 || idx > 32 || !pl->IsAlive() || pl->pev->solid == SOLID_NOT )
++		return;
++	if( s_flNext[idx] > gpGlobals->time + 1.0f )
++		s_flNext[idx] = 0; // a new map
++	if( s_flNext[idx] > gpGlobals->time )
++		return;
++	s_flNext[idx] = gpGlobals->time + 0.25f;
++
++	UTIL_TraceHull( pl->pev->origin, pl->pev->origin, dont_ignore_monsters,
++		FBitSet( pl->pev->flags, FL_DUCKING ) ? head_hull : human_hull, pl->edict(), &tr );
++	if( !tr.fStartSolid || FNullEnt( tr.pHit ) || !FBitSet( tr.pHit->v.flags, FL_CLIENT ) || ENTINDEX( tr.pHit ) > idx )
++		return;
++
++	if( CoopSpotNear( CBaseEntity::Instance( tr.pHit ), pl, vecSpot ))
++	{
++		ALERT( at_console, "co-op: %s was inside %s, moved\n", STRING( pl->pev->netname ), STRING( tr.pHit->v.netname ));
++		UTIL_SetOrigin( pl->pev, vecSpot );
++	}
++}
++
+ void CBasePlayer::PreThink( void )
+ {
++	CoopUnstick( this );
+ 	int buttonsChanged = ( m_afButtonLast ^ pev->button );	// These buttons have changed this frame
+ 
+ 	// Debounced button codes for pressed/released
+diff --git a/dlls/singleplay_gamerules.cpp b/dlls/singleplay_gamerules.cpp
+index 9313bf2..19e0d8d 100644
+--- a/dlls/singleplay_gamerules.cpp
++++ b/dlls/singleplay_gamerules.cpp
+@@ -201,6 +201,7 @@ void CHalfLifeRules::InitHUD( CBasePlayer *pl )
+ //=========================================================
+ void CHalfLifeRules::ClientDisconnected( edict_t *pClient )
+ {
++	CoopForgetKit( ENTINDEX( pClient ));
+ }
+ 
+ //=========================================================
+@@ -217,6 +218,7 @@ float CHalfLifeRules::FlPlayerFallDamage( CBasePlayer *pPlayer )
+ //=========================================================
+ void CHalfLifeRules::PlayerSpawn( CBasePlayer *pPlayer )
+ {
++	CoopGiveKit( pPlayer );
+ }
+ 
+ //=========================================================
+@@ -260,6 +262,7 @@ int CHalfLifeRules::IPointsForKill( CBasePlayer *pAttacker, CBasePlayer *pKilled
+ //=========================================================
+ void CHalfLifeRules::PlayerKilled( CBasePlayer *pVictim, entvars_t *pKiller, entvars_t *pInflictor )
+ {
++	CoopSaveKit( pVictim, STRING( gpGlobals->mapname ), FALSE );
+ }
+ 
+ //=========================================================
+diff --git a/dlls/triggers.cpp b/dlls/triggers.cpp
+index 2c698f4..445f2cb 100644
+--- a/dlls/triggers.cpp
++++ b/dlls/triggers.cpp
+@@ -1511,6 +1511,16 @@ void CChangeLevel::ChangeLevelNow( CBaseEntity *pActivator )
+ 		gpGlobals->vecLandmarkOffset = VARS( pentLandmark )->origin;
+ 	}
+ 	SET_VIEW(pPlayer->edict(), pPlayer->edict());
++	if( UTIL_IsCoop() )
++	{
++		for( int i = 1; i <= gpGlobals->maxClients; i++ )
++		{
++			CBasePlayer *pClient = (CBasePlayer *)UTIL_PlayerByIndex( i );
++
++			if( pClient && pClient->IsPlayer() && pClient->IsAlive() )
++				CoopSaveKit( pClient, st_szNextMap, TRUE );
++		}
++	}
+ 	//ALERT( at_console, "Level touches %d levels\n", ChangeList( levels, 16 ) );
+ 	ALERT( at_console, "CHANGE LEVEL: %s %s\n", st_szNextMap, st_szNextSpot );
+ 	CHANGE_LEVEL( st_szNextMap, st_szNextSpot );
