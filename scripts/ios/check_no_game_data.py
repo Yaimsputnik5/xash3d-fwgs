@@ -37,13 +37,18 @@ ALLOWED_ARCHIVES = {"valve/extras.pk3", "cstrike/extras.pk3"}
 ARCHIVE_CONTENTS = {
     "valve/extras.pk3": None,
     "cstrike/extras.pk3": ("touch/", "touch_default/", "touch_presets/",
-                           "userconfig.d/", "touch.cfg"),
+                           "userconfig.d/", "touch.cfg", "BotProfile.db"),
 }
 
 # Banned-kind files allowed anyway, as app-relative paths (or "<archive>!
-# <path inside>"). None are needed today: keep it that way unless a file is
+# <path inside>"), each with the text its first line must start with. Only
 # the port's own work, and say why next to it.
-ALLOWED_FILES = set()
+ALLOWED_FILES = {
+    # Our own bot profiles (scripts/ios/cs16/BotProfile.db), not Valve's
+    # file: without one ReGameDLL adds no bots, and copies of Counter-Strike
+    # from before 2013 have none. The first line marks it as ours.
+    "cstrike/extras.pk3!BotProfile.db": b"// Bot profiles for the iOS port's Counter-Strike, written for this",
+}
 
 
 def app_relative(name):
@@ -75,6 +80,8 @@ def check_archive(label, data, problems, depth=0, prefixes=None):
             problems.append(f"{inner}: archive inside an archive")
         elif low.endswith(BANNED_EXT) and inner not in ALLOWED_FILES:
             problems.append(inner)
+        elif inner in ALLOWED_FILES and not zf.read(info).startswith(ALLOWED_FILES[inner]):
+            problems.append(f"{inner}: not the port's own file")
         elif prefixes and not info.filename.startswith(prefixes):
             problems.append(f"{inner}: not one of this archive's allowed files")
     return count
@@ -101,6 +108,8 @@ def main():
                                          prefixes=ARCHIVE_CONTENTS.get(rel))
             elif low.endswith(BANNED_EXT) and rel not in ALLOWED_FILES:
                 problems.append(rel)
+            elif rel in ALLOWED_FILES and not ipa.read(info).startswith(ALLOWED_FILES[rel]):
+                problems.append(f"{rel}: not the port's own file")
             checked += 1
     if problems:
         print(f"::error::Game data found in the IPA ({len(problems)} problems). It must not be published.")

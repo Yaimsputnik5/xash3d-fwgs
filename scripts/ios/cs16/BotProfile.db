@@ -1,6 +1,8 @@
-// Bot profiles for the Linux test rig, written for this repository (not
-// Valve's file): the owner's Counter-Strike data predates the bots, and
-// ReGameDLL adds no bot without a profile database.
+// Bot profiles for the iOS port's Counter-Strike, written for this
+// repository (names and settings of our own, not Valve's file): copies
+// of the game from before Steam's 2013 update have none, and ReGameDLL
+// adds no bot without one. A BotProfile.db in the player's own cstrike
+// folder wins over this one (scripts/ios/patch_cs16.sh, pack_cs16_extras).
 Default
 	Skill = 50
 	Aggression = 50

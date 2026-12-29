@@ -37,12 +37,21 @@ the game data beyond file names and counts.
   gl_rmain.c:930" in 3 s of de_dust2; after: 0. CS's own weather particles
   cull by PVS only, so nothing was visibly wrong. The frustum's matrix
   product itself is also garbled (upstream), unused by CS's particles: left.
-- CS-3 (open, data): the owner's data has no BotProfile.db: bot_add says "All
-  bot profiles at this difficulty level are in use" and adds nobody. The app
-  doesn't ship one (Valve's). The rig uses scripts/ios/rig/cs/BotProfile.db,
-  written here. Question for the lead: ship our own in extras.pk3?
-- CS-4 (note): no maps/*.nav in the data: the first bot on each map builds
-  the nav mesh (~60 s on the asan rig for de_dust2), saved to cstrike/maps.
+- CS-3 (fixed): the owner's data has no BotProfile.db: bot_add said "All
+  bot profiles at this difficulty level are in use" and added nobody.
+  scripts/ios/cs16/BotProfile.db (ours: tree names, our own templates) goes
+  into cstrike/extras.pk3 (pack_cs16_extras). On iOS the bundle is the
+  engine's -rodir, mounted below Documents/cstrike, so a player's own file
+  wins. Checked on the rig with that layout: own file loose -> its names;
+  none -> ours. check_no_game_data.py allows exactly that file, by its first
+  line (tested: passes with ours, fails with Valve's in its place).
+  No BotChatter.db: bots don't talk or use the radio (as without it on PC).
+- CS-4 (note, as on PC): no maps/*.nav in the data: the first bot on each
+  map builds the nav mesh (22-100 s on the asan rig), saved to cstrike/maps.
+- Merged team/mp (2ad93b1): its patch_cs16.sh fixes were CS-1 and CS-5;
+  one patch_cs16.sh now. Its COM_FileSize slash fix (MP-4) is in. Also
+  cherry-picked hl2's gl2_shim GL_QUADS fix (2e8e666), the Mesa crash at
+  round start (MP-6), for clean runs.
 - CS-5 (fixed, patch_cs16.sh): text_message.cpp StripEndNewlineFromString
   reads str[-1] for an empty message (round start with bots): ASan
   heap-buffer-overflow, every round.

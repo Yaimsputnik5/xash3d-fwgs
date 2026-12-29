@@ -5,6 +5,8 @@
 # (scripts/ios/rig/build.sh), so both play the same code. Each patch fails
 # loudly if upstream code moved. Needs patch_mainui.sh sourced first.
 
+CS16_FILES=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cs16
+
 patch_cs16_source() {
 	local cssrc=$1
 	# The CS server opens the engine's filesystem_stdio itself, from the
@@ -60,11 +62,14 @@ patch_cs16_source() {
 
 # Only these parts of cs16-client's 3rdparty/cs16client-extras go out, never
 # the rest (it carries Valve's and YaPB's files): an extras.pk3 of its own
-# touch layouts, icons and settings.
+# touch layouts, icons and settings, plus our own bot profiles
+# (scripts/ios/cs16/BotProfile.db). In the app the pk3 is in the bundle,
+# the engine's read-only root, below the player's Documents/cstrike: their
+# own BotProfile.db, if they have one, is used instead.
 pack_cs16_extras() {
-	python3 - "$1/3rdparty/cs16client-extras" "$2" <<'PY'
+	python3 - "$1/3rdparty/cs16client-extras" "$2" "$CS16_FILES/BotProfile.db" <<'PY'
 import os, sys, zipfile
-src, out = sys.argv[1], sys.argv[2]
+src, out, bots = sys.argv[1], sys.argv[2], sys.argv[3]
 keep = ("touch/", "touch_default/", "touch_presets/", "userconfig.d/", "touch.cfg")
 banned = (".bsp", ".wav", ".mp3", ".mdl", ".spr", ".wad", ".db", ".pak")
 n = 0
@@ -77,7 +82,8 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
             if name.startswith(keep) and not name.lower().endswith(banned):
                 z.write(path, name)
                 n += 1
-print(f"cstrike/extras.pk3: {n} files of cs16-client's own")
+    z.write(bots, "BotProfile.db")
+print(f"cstrike/extras.pk3: {n} files of cs16-client's own and our BotProfile.db")
 sys.exit(0 if n else 1)
 PY
 }
